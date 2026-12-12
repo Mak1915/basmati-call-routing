@@ -3,11 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phone desk</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230D7A69'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Wakeel AI · Phone desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23DFA349'/%3E%3C/svg%3E">
 <style>
   :root {
     --porcelain: #F2F5F3;
@@ -262,25 +259,230 @@
     .stop.is-ringing .mark::after, .ringing .dot { animation: none; }
     .chev { transition: none; }
   }
+  /* Wakeel AI — premium theme */
+  :root {
+    --porcelain: #211712; --enamel: #30221b; --pine: #f7e8d4;
+    --slate: #c4aa91; --rule: #513b2e; --teal: #eeb65e;
+    --teal-wash: #3e3220; --saffron: #f2b650; --saffron-wash: #493119;
+    --rose: #ff9a91; --rose-wash: #452a26;
+    --display: "Segoe UI", system-ui, sans-serif;
+    --body: "Segoe UI", system-ui, sans-serif;
+  }
+  body { background: radial-gradient(ellipse at 95% 0%, #41291a 0%, #211712 48%, #1b1410 100%); min-height: 100vh; color-scheme: dark; }
+  .wrap { max-width: 1280px; padding: 32px 32px 64px; }
+  .brandbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-bottom:24px; border-bottom:1px solid var(--rule); margin-bottom:30px; }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .brandmark { width:44px;height:44px;border-radius:15px;background:linear-gradient(145deg,#ffe0a1,#d89536);display:grid;place-items:center;color:#24170f;box-shadow:0 7px 25px #0003; }
+  .brandname { font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.5px; }
+  .eyebrow { display:block;color:var(--teal);font-size:10px;letter-spacing:2.2px;font-weight:700;text-transform:uppercase; }
+  .connection { display:flex;gap:9px;align-items:center;border:1px solid var(--rule);border-radius:999px;padding:8px 12px;font-size:12px;color:var(--slate);white-space:nowrap; }
+  .connection::before { content:"";width:8px;height:8px;border-radius:50%;background:#aa8a69; }
+  .connection[data-status="online"]::before { background:#80dcb1;box-shadow:0 0 9px #80dcb155; }
+  .connection[data-status="offline"]::before { background:var(--rose); }
+  .mast h1 { font-size:clamp(28px,4vw,44px);font-weight:500;letter-spacing:-1.8px; }
+  .mast { align-items:center; }
+  .mast .number { font-size:15px; background:#35261e;border:1px solid var(--rule);padding:9px 13px;border-radius:999px; }
+  .mast .number:empty {display:none;}
+  .today {font-size:14px;margin:9px 0 20px;}
+  .stats { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:24px 0; }
+  .stat { border:1px solid var(--rule);border-radius:22px;background:linear-gradient(140deg,#3a2a20,#2e211b);padding:19px 20px;min-width:0; }
+  .stat:first-child { background:linear-gradient(135deg,#fae9ca,#d7b78d);color:#35251c;border-color:#e4c29d; }
+  .stat-label { font-size:13px;color:var(--slate);font-weight:500; }
+  .stat:first-child .stat-label {color:#6d4a32;}
+  .stat-value {display:block;font-size:36px;font-weight:500;line-height:1.15;margin:10px 0 2px;letter-spacing:-1.3px;}
+  .stat-sub {font-size:11px;color:var(--slate);}
+  .stat:first-child .stat-sub {color:#6d4a32;}
+  .line-section,.log-section { background:linear-gradient(140deg,#34251e,#2b1e18);border:1px solid var(--rule);border-radius:24px;padding:26px;margin-top:24px; }
+  .section-kicker {font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--teal);margin-bottom:8px;font-weight:700;}
+  h2 {font-weight:600;font-size:23px;letter-spacing:-.6px;}
+  .hint {font-size:14px;max-width:90ch;margin-bottom:22px;}
+  .line {gap:0;}
+  .stop .mark {background:#3d2c22;border:1px solid #906840;color:var(--teal);}
+  .stop.is-talking .mark {background:#7dd5aa;color:#13291e;border-color:#7dd5aa;}
+  .stop.is-ringing .mark {background:var(--saffron);color:#24170f;}
+  .stop.is-ringing .stop-state {color:var(--saffron);}
+  .stop.is-talking .stop-state {color:#9be5bd;}
+  .stop-state {color:#bce2c6;font-size:12px;}
+  .is-voicemail .stop-state {color:var(--slate);}
+  .log-head {margin-bottom:18px;gap:16px;}
+  .filters {margin-top:13px;}
+  .filters button {font-size:13px;color:var(--slate);padding:8px 14px;}
+  .filters button[aria-pressed="true"] {background:var(--teal);border-color:var(--teal);color:#26180e;font-weight:600;}
+  .filters button:hover,.btn.quiet:hover {border-color:var(--teal);}
+  .search,.tests select {background:#231913;border-color:#654b37;color:var(--pine);}
+  .search::placeholder {color:#b9a18a;}
+  .log {background:#2b1e18;border-radius:16px;}
+  .cols {background:#38281f;font-size:12px;text-transform:uppercase;letter-spacing:.7px;}
+  .cols,.row-main {grid-template-columns:90px minmax(135px,1.1fr) minmax(160px,1.4fr) 120px 60px 20px;gap:12px;}
+  .row-main {padding-top:16px;padding-bottom:16px;font-size:14px;}
+  .row-main:hover,.row.open .row-main {background:#39291f;}
+  .answered .dot,.in-call .dot,.pip.took {background:#80dcb1;border-color:#80dcb1;}
+  .pip {width:13px;height:13px;}
+  .tag {color:#e8b36c;background:#4a321e;font-size:10px;}
+  .detail {padding-left:120px;}
+  .empty {padding:48px 18px;}
+  .tests {background:#2c201a;border:1px dashed #795639;border-radius:20px;padding:22px;margin-top:24px;}
+  .tests p {font-size:13px;}
+  .btn {border-radius:10px;background:linear-gradient(135deg,#ffcf78,#e6a344);color:#281b10;min-height:42px;}
+  .btn:disabled {opacity:.55;cursor:wait;}
+  .btn.quiet {color:var(--pine);background:transparent;}
+  .footer {margin-top:25px;display:flex;justify-content:space-between;gap:12px;color:var(--slate);font-size:11px;letter-spacing:.6px;}
+  @media(max-width:900px) {
+    .wrap {padding:23px 18px 44px;}
+    .line-section,.log-section {padding:20px;}
+    .cols,.row-main {grid-template-columns:72px minmax(118px,1.1fr) minmax(125px,1.4fr) 100px 50px 16px;gap:8px;padding-inline:12px;}
+  }
+  @media(max-width:760px) {
+    .wrap {padding:20px 14px 36px;}
+    .brandbar {margin-bottom:22px;padding-bottom:18px;}
+    .brandname {font-size:18px;}
+    .brandmark {width:38px;height:38px;border-radius:12px;}
+    .connection {font-size:11px;padding:7px 9px;}
+    .stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:18px 0;}
+    .stat {padding:16px;border-radius:17px;}
+    .stat-value {font-size:30px;}
+    .line-section,.log-section {padding:19px 15px;border-radius:20px;}
+    .cols {display:none;}
+    .row-main {grid-template-columns:1fr auto;gap:6px 12px;padding:13px;}
+    .detail {padding:0 13px 15px;}
+    .tests {padding:17px;}
+    .tests select {width:100%;}
+    .footer {flex-wrap:wrap;}
+  }
+
+  /* Complete clinic desk: retain all existing tabs, controls and data. */
+  .wrap {max-width:1480px;}
+  .tabs {margin:24px 0 0;padding:6px;gap:6px;background:#2c2019;border:1px solid var(--rule);border-radius:17px;display:inline-flex;flex-wrap:wrap;max-width:100%;}
+  .tabs button {border:0;border-radius:11px;padding:10px 20px;color:var(--slate);font-size:14px;}
+  .tabs button[aria-pressed="true"] {background:linear-gradient(135deg,#ffcf78,#e6a344);color:#2b1a0d;font-weight:700;}
+  .setup {gap:8px;margin-top:16px;}
+  .setup li {font-size:12px;align-items:center;display:inline-flex;border:1px solid var(--rule);background:#2b2019;border-radius:999px;padding:6px 10px;}
+  .setup .ok .pip-dot {background:#80dcb1;}
+  .line-section, section.block {background:linear-gradient(140deg,#34251e,#2b1e18);border:1px solid var(--rule);border-radius:24px;padding:26px;margin-top:24px;}
+  .log {border-radius:15px;}
+  .sec-head {align-items:flex-start;gap:16px;margin-bottom:18px;}
+  .sec-head .hint {font-size:13px;}
+  .sec-actions {gap:8px;}
+  .range-bar {padding:13px 0 16px;gap:12px;font-size:13px;align-items:flex-end;}
+  .range-bar label {display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .range-bar input,.range-bar select,.reply-sel,.appt-edit input,.appt-edit select,.fix input {background:#231913;color:#f6e6d1;border:1px solid #70513c;border-radius:9px;padding:8px 10px;max-width:100%;min-width:0;min-height:38px;}
+  .range-bar input[type=search] {width:155px;}
+  .range-bar input::placeholder,.appt-edit input::placeholder,.fix input::placeholder {color:#bc9e83;}
+  .appt-cols {background:#38281f;color:var(--slate);font-size:12px;text-transform:uppercase;letter-spacing:.7px;}
+  .appt-cols,.appt-row {grid-template-columns:minmax(112px,1fr) minmax(125px,1fr) minmax(110px,1fr) minmax(135px,1fr) minmax(110px,.9fr) minmax(190px,1.4fr);gap:12px;padding:14px 16px;}
+  .appt-row,.rec-row {font-size:14px;overflow-wrap:anywhere;}
+  .appt-row > *,.row-main > *,.rec-row > * {min-width:0;}
+  .appt-actions {flex-wrap:wrap;gap:6px;}
+  .appt-edit,.fix {background:#251a15;}
+  .appt-edit label,.fix label {color:#d8bda5;}
+  .appt-edit select {display:block;width:100%;margin-top:4px;}
+  .chip {font-size:12px;padding:4px 9px;}
+  .chip.booked {background:#274639;border-color:#477a60;color:#aaebc5;}
+  .chip.review {background:#4e351d;border-color:#94683a;color:#ffd18a;}
+  .reminder-sent,.msgs .ok {color:#9ae1bd;}
+  .cal {background:#251b15;border:1px solid var(--rule);border-radius:14px;padding:15px;margin:0 0 16px;}
+  .cal-grid button.has {background:#593b23;}
+  .cal-grid button.sel {background:var(--teal);color:#281a10;border-color:var(--teal);}
+  .cal-grid button.sel small {color:#281a10;}
+  .callout {color:#ffda9a;}
+  .transcript {background:#211813;}
+  .call-cols,.row-main {grid-template-columns:80px minmax(130px,1fr) minmax(145px,1.1fr) minmax(145px,1.1fr) 110px 65px 20px;gap:12px;}
+  .rec-row {gap:12px;padding:14px 16px;}
+  .rec-link {color:#9ed2ff;}
+  .btn.small {font-size:12px;min-height:34px;}
+  a.btn.quiet {color:#acd8ff;}
+  .toast:empty {display:none;}
+  .search {min-height:42px;}
+  @media(max-width:1160px) {
+    .appt-cols,.call-cols {display:none;}
+    .appt-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 15px;padding:17px;}
+    .appt-row > :nth-child(1),.appt-row > :nth-child(2),.appt-row > :nth-child(3),.appt-row > :nth-child(4),.appt-row > :nth-child(5) {grid-column:auto;grid-row:auto;}
+    .appt-row > :nth-child(6) {grid-column:1/-1;}
+    .appt-actions {justify-content:flex-start;}
+    .row-main {grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px;}
+    .when {grid-column:1;grid-row:1;}.caller {grid-column:1;grid-row:2;}.result {grid-column:1/-1;grid-row:3;}.booking {grid-column:1/-1;grid-row:4;}.path {grid-column:1;grid-row:5;}.len {grid-column:2;grid-row:1;}.chev {grid-column:2;grid-row:2;}
+    .detail {padding:0 14px 18px;}
+    .rec-row {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+    .rec-row > :nth-child(5) {grid-column:1/-1;}
+  }
+  @media(max-width:760px) {
+    .tabs {display:flex;width:100%;}
+    .tabs button {flex:1;padding:10px 8px;font-size:12px;}
+    .line-section,section.block {padding:17px 13px;border-radius:19px;}
+    .sec-actions .btn {font-size:12px;padding:9px 11px;}
+    .range-bar {gap:9px;}
+    .range-bar label {flex:1 1 130px;}
+    .range-bar label input,.range-bar label select {width:100%;}
+    .appt-row {padding:14px 11px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+    .appt-edit,.fix {padding:12px;}
+    .appt-edit .two,.fix .two {grid-template-columns:1fr;}
+    .facts {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 8px;}
+    .tabs button {min-width:0;}
+    .tests select {max-width:100%;width:100%;}
+    .connection {white-space:normal;text-align:center;}
+  }
+
+  /* Premium Wakeel desk — compact hero, visual hierarchy, and accessible data panels. */
+  .brandbar{margin-bottom:19px;padding-bottom:16px}
+  .desk-hero{position:relative;display:flex;align-items:center;overflow:hidden;min-height:150px;padding:25px 28px;margin-top:14px;border:1px solid #755137;border-radius:25px;background:radial-gradient(ellipse at 90% 42%,#84502b55,transparent 42%),linear-gradient(120deg,#3f2b20,#2b1d17);box-shadow:0 12px 30px #130b073d}
+  .hero-content{flex:1;min-width:0;z-index:1}.desk-hero .mast{display:block}.desk-hero .number{display:inline-block;margin-top:10px;max-width:100%;overflow-wrap:anywhere}.desk-hero .number:empty{display:none}
+  .desk-hero .mast h1{font-size:clamp(28px,3.1vw,44px);line-height:1.09;margin-top:7px;letter-spacing:-1.5px}.desk-hero .today{margin:8px 0 0}
+  .desk-orb{width:clamp(90px,16vw,174px);flex:none;margin-left:12px;filter:drop-shadow(0 0 15px #ffc86f45)}.desk-orb svg{display:block;width:100%}
+  .stat{position:relative;overflow:hidden;box-shadow:0 8px 18px #120b0730}.stat:after{content:"";position:absolute;right:-22px;bottom:-22px;width:74px;height:74px;border:1px solid currentColor;opacity:.06;border-radius:50%}
+  .stat-value{font-variant-numeric:tabular-nums}.stat:nth-child(2) .stat-value{color:#9adfbd}.stat:nth-child(3) .stat-value{color:#ffcf86}.stat:nth-child(4) .stat-value{color:#ff9a91}
+  .line-section,section.block{box-shadow:0 10px 25px #120b072b}.section-kicker{letter-spacing:1.7px}
+  .stop-name{font-size:14px}.stop .mark{box-shadow:0 4px 15px #120b0744}.stop-state{display:inline-flex;background:#2a392b;border:1px solid #4d6249;padding:3px 8px;border-radius:999px;width:fit-content;max-width:100%}.is-voicemail .stop-state{background:#3a2a20;border-color:#765136}
+  .row-main:hover,.appt-row:hover,.rec-row:hover{background:#3b2b21}
+  @media(max-width:600px){.desk-hero{padding:19px 16px;min-height:130px}.desk-orb{width:82px;margin-left:2px;opacity:.85}.desk-hero .mast h1{font-size:27px}.desk-hero .number{font-size:12px;padding:6px 9px}.desk-hero .today{font-size:12px}.stat-sub{font-size:10px}}
+  /* WhatsApp desk — same Wakeel premium theme */
+  .wa-grid{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(300px,1.2fr);gap:18px;margin-top:18px}
+  .wa-card{background:#271b14;border:1px solid var(--rule);border-radius:20px;padding:19px;min-width:0}
+  .wa-card label{display:block;color:var(--slate);font-size:13px;margin:12px 0 4px}
+  .wa-card input:not([type=checkbox]),.wa-card select,.wa-card textarea{width:100%;border:1px solid var(--rule);border-radius:10px;background:#201610;color:var(--pine);padding:11px;font:inherit;box-sizing:border-box}
+  .wa-card textarea{resize:vertical;min-height:90px;color:#fff4e7}.wa-card input{color:#fff4e7!important}
+  .wa-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .wa-status{color:#9adfbd;font-size:13px;overflow-wrap:anywhere}
+  .wa-msg{border:1px solid var(--rule);background:#3c281d;border-radius:16px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+  .wa-msg.incoming{background:#292d25;border-color:#547358}.wa-msg p{margin:5px 0;white-space:pre-wrap;color:#fff4e7}
+  .wa-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;color:#c9af95;font-size:12px}
+  .wa-thread{max-height:620px;overflow:auto;margin-top:12px}.wa-confirm{padding:12px;border:1px solid #e5aa55;border-radius:12px;margin-top:10px;background:#3b2b1e;overflow-wrap:anywhere}
+  .wa-confirm pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.wa-card [type=checkbox]{margin-right:7px;accent-color:#e6a344}
+  @media(max-width:760px){.wa-grid{grid-template-columns:1fr}.wa-card{padding:14px}}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="brandbar">
+    <div class="brand">
+      <span class="brandmark" aria-hidden="true"><svg width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 10l5 13 7-13 7 13 5-13"/><path d="M8 5h16" opacity=".55"/></svg></span>
+      <div><div class="brandname">Wakeel AI | وكيل</div><span class="eyebrow">Business concierge</span></div>
+    </div>
+    <span class="connection" id="connection" data-status="pending" role="status">Connecting</span>
+  </div>
+  <div class="desk-hero"><div class="hero-content"><span class="eyebrow">AI receptionist · Phone desk</span>
   <header class="mast">
     <h1 id="clinic">Phone desk</h1>
     <span class="number" id="clinicNumber"></span>
   </header>
-  <p class="today" id="today">Loading calls…</p>
+  <p class="today" id="today">Loading calls…</p></div><div class="desk-orb" aria-hidden="true"><svg viewBox="0 0 160 160" fill="none"><defs><linearGradient id="deskGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0a1"/><stop offset="1" stop-color="#c67423"/></linearGradient></defs><g stroke="url(#deskGlow)" opacity=".9"><ellipse cx="80" cy="80" rx="58" ry="18" transform="rotate(0 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="21" transform="rotate(17 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="24" transform="rotate(34 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="27" transform="rotate(51 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="30" transform="rotate(68 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="33" transform="rotate(85 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="36" transform="rotate(102 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="39" transform="rotate(119 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="42" transform="rotate(136 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="45" transform="rotate(153 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="48" transform="rotate(170 80 80)" stroke-width=".75"/><ellipse cx="80" cy="80" rx="58" ry="51" transform="rotate(187 80 80)" stroke-width=".75"/></g><circle cx="80" cy="80" r="7" fill="#f4c67d" opacity=".7"/></svg></div></div>
   <ul class="setup" id="setup" aria-label="What is connected"></ul>
   <p class="offline" id="offline" hidden>Cannot reach the server. Showing the last calls that loaded.</p>
   <div class="tabs" id="tabs" role="group" aria-label="Page">
     <button type="button" data-view="main" aria-pressed="true">Dashboard</button>
     <button type="button" data-view="rec" aria-pressed="false">Recordings</button>
     <button type="button" data-view="out" aria-pressed="false">Outgoing</button>
+    <button type="button" data-view="wa" aria-pressed="false">WhatsApp</button>
+  </div>
+
+  <div class="stats view-main" aria-label="Today's call statistics">
+    <div class="stat"><span class="stat-label">Total calls</span><strong class="stat-value" id="statTotal">—</strong><span class="stat-sub">Today</span></div>
+    <div class="stat"><span class="stat-label">Booked</span><strong class="stat-value" id="statBooked">—</strong><span class="stat-sub">From calls today</span></div>
+    <div class="stat"><span class="stat-label">Needs review</span><strong class="stat-value" id="statReview">—</strong><span class="stat-sub">Needs staff attention</span></div>
+    <div class="stat"><span class="stat-label">Missed</span><strong class="stat-value" id="statMissed">—</strong><span class="stat-sub">Calls not answered</span></div>
   </div>
 
   <section class="line-section view-main" aria-labelledby="lineTitle">
-    <h2 id="lineTitle">Who gets the call</h2>
+    <div class="section-kicker">01 / Routing</div><h2 id="lineTitle">Who gets the call</h2>
     <p class="hint" id="lineHint"></p>
     <ol class="line" id="line"></ol>
   </section>
@@ -288,7 +490,7 @@
   <section class="block view-main" aria-labelledby="apptTitle">
     <div class="sec-head">
       <div>
-        <h2 id="apptTitle">Appointments</h2>
+        <div class="section-kicker">02 / Scheduling</div><h2 id="apptTitle">Appointments</h2>
         <p class="hint" id="apptHint">Every booking the AI picks up from a call, as it appears in the Google Sheet.</p>
       </div>
       <div class="sec-actions">
@@ -334,7 +536,7 @@
   <section class="block view-main" aria-labelledby="logTitle">
     <div class="log-head">
       <div>
-        <h2 id="logTitle">Calls</h2>
+        <div class="section-kicker">03 / History</div><h2 id="logTitle">Calls</h2>
         <div class="filters" id="filters" role="group" aria-label="Show">
           <button type="button" data-f="all" aria-pressed="true">All</button>
           <button type="button" data-f="booked" aria-pressed="false">Booked</button>
@@ -363,7 +565,7 @@
   <section class="block view-rec" id="recView" hidden aria-labelledby="recTitle">
     <div class="log-head">
       <div>
-        <h2 id="recTitle">Recordings</h2>
+        <div class="section-kicker">Call archive</div><h2 id="recTitle">Recordings</h2>
         <p class="hint">Every recorded call and voicemail, newest first, straight from the phone line. The list stays complete after a restart.</p>
       </div>
       <input class="search" id="recSearch" type="search" inputmode="tel" placeholder="Find a number" aria-label="Find a number in the recordings">
@@ -378,7 +580,7 @@
   <section class="block view-out" id="outView" hidden aria-labelledby="outTitle">
     <div class="log-head">
       <div>
-        <h2 id="outTitle">Outgoing calls</h2>
+        <div class="section-kicker">Outbound desk</div><h2 id="outTitle">Outgoing calls</h2>
         <p class="hint">Staff phone rings first. When it is picked up, the patient is dialled and the call is recorded.</p>
       </div>
     </div>
@@ -396,12 +598,46 @@
     </div>
   </section>
 
+  <section class="block" id="waView" hidden aria-labelledby="waTitle">
+    <div class="section-kicker">04 / Customer communication</div>
+    <h2 id="waTitle">WhatsApp Business Desk</h2>
+    <p class="hint">Write, review and send a message, then view customer replies and delivery status from the connected WhatsApp sender.</p>
+    <p id="waStatus" class="wa-status" role="status">Checking WhatsApp connection…</p>
+    <div class="wa-grid">
+      <div class="wa-card">
+        <div class="section-kicker">Compose · human approved</div>
+        <label for="waTo">Customer WhatsApp number</label><input type="tel" id="waTo" placeholder="+966 5X XXX XXXX" inputmode="tel">
+        <label for="waLanguage">Draft language</label><select id="waLanguage"><option value="en">English</option><option value="ar">العربية</option></select>
+        <label for="waInstruction">AI draft instruction (optional)</label>
+        <textarea id="waInstruction" maxlength="1000" placeholder="Write a polite follow-up asking whether the customer wants to reschedule. Avoid patient details."></textarea>
+        <div class="wa-actions"><button type="button" class="btn quiet small" id="waDraft">Draft with AI</button><button type="button" class="btn quiet small" id="waFollowup">Draft follow-up</button></div>
+        <p class="hint">AI drafts are editable. Do not include confidential medical details in draft instructions.</p>
+        <label for="waBody">Message to send</label><textarea id="waBody" maxlength="1500" dir="auto" placeholder="Write your WhatsApp message…"></textarea>
+        <label><input type="checkbox" id="waConsent">This recipient agreed to receive WhatsApp messages.</label>
+        <div class="wa-actions"><button type="button" class="btn" id="waReview">Review message</button></div>
+        <div class="wa-confirm" id="waConfirm" hidden><strong id="waExact"></strong><pre id="waPreview" dir="auto"></pre><div class="wa-actions"><button type="button" class="btn" id="waSend">Send confirmed message</button><button type="button" class="btn quiet" id="waCancel">Edit</button></div></div>
+        <p id="waNotice" class="toast" role="status"></p>
+        <div class="section-kicker" style="margin-top:24px">Appointment follow-ups</div>
+        <p class="hint" id="waReminders">Automatic booking reminders use the existing appointment system.</p>
+        <button class="btn quiet small" id="waAppointments" type="button">Manage appointment reminders</button>
+      </div>
+      <div class="wa-card">
+        <div class="section-kicker">Conversation history</div>
+        <label for="waFilter">Filter by customer number (optional)</label><input id="waFilter" type="tel" placeholder="All recent WhatsApp conversations">
+        <div class="wa-actions"><button type="button" class="btn quiet small" id="waRefresh">Refresh messages</button><button type="button" class="btn quiet small" id="waAll">All customers</button></div>
+        <p class="hint" id="waHistoryInfo">Recent messages from your connected sender, including incoming replies.</p>
+        <div class="wa-thread" id="waMessages" aria-live="polite"><p class="hint">Open the tab to load messages.</p></div>
+      </div>
+    </div>
+  </section>
+
   <section class="tests view-main" id="tests" hidden aria-label="Test calls">
     <p><b>Test calls.</b> A made-up call goes through the real routing, then the same transcript, sheet and WhatsApp steps. No phone rings and there is no audio, but the sheet is written and WhatsApp messages go to the numbers that are set up.</p>
     <select id="scenario" aria-label="What should happen in the test call"></select>
     <button class="btn" type="button" id="runTest">Run test call</button>
     <button class="btn quiet" type="button" id="clearTests">Remove test calls</button>
   </section>
+  <footer class="footer"><span>WAKEEL AI · BUSINESS PHONE DESK</span><span>Calls · Bookings · Communication</span></footer>
 </div>
 
 <script>
@@ -682,6 +918,10 @@
       total++;
       n[bookKind(c)] = (n[bookKind(c)] || 0) + 1;
     });
+    $('statTotal').textContent = total;
+    $('statBooked').textContent = n.booked;
+    $('statReview').textContent = n.review;
+    $('statMissed').textContent = n.missed;
     var t = $('today');
     if (!total) { t.textContent = 'No calls yet today.'; return; }
     var bits = [n.booked + ' booked', n.notbooked + ' not booked'];
@@ -884,10 +1124,67 @@
     Array.prototype.forEach.call(document.querySelectorAll('.view-main'), function (el) { el.hidden = v !== 'main' || (el.id === 'tests' && !(state && state.testCalls)); });
     $('recView').hidden = v !== 'rec';
     $('outView').hidden = v !== 'out';
+    $('waView').hidden = v !== 'wa';
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === v)); });
     if (v === 'rec') { renderRecs(); loadRecs(true); }
     if (v === 'out') { renderOutForm(); loadOut(); }
+    if (v === 'wa') { loadWaStatus(); loadWa(); }
   }
+
+  // WhatsApp messages: an explicit review step, no automated send from generated text.
+  var waInfo=null,waPending=null,waGeneration=0,waBusy=false;
+  function waToast(t,bad){$('waNotice').textContent=t;$('waNotice').className='toast'+(bad?' bad':'');}
+  function waApi(route,body){
+    var opt={cache:'no-store'};
+    if(body!==undefined){opt.method='POST';opt.headers={'Content-Type':'application/json','X-Wakeel-WhatsApp':'1'};opt.body=JSON.stringify(body);}
+    return fetch('/api/whatsapp/'+route,opt).then(function(r){
+      return r.json().catch(function(){throw new Error('WhatsApp desk is not deployed or the connection needs refreshing.');}).then(function(j){if(!r.ok)throw new Error(j.error||'WhatsApp service unavailable');return j;});
+    });
+  }
+  function waReset(){waPending=null;$('waConfirm').hidden=true;$('waSend').disabled=true;}
+  function waDigits(raw){var v=String(raw).trim().replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776;});
+    if(!/^[+\d\s()-]+$/.test(v))return '';var d=v.replace(/\D/g,'');if(/^05\d{8}$/.test(d))d='966'+d.slice(1);else if(v.startsWith('+')){}else if(d.startsWith('00'))d=d.slice(2);else return '';
+    return /^[1-9]\d{7,14}$/.test(d)?'+'+d:'';
+  }
+  function loadWaStatus(){
+    return waApi('status').then(function(j){waInfo=j;$('waStatus').textContent=j.mode==='local-demo'?'LOCAL DEMO — no real messages are sent.':j.configured?(j.mode==='sandbox/test'?'TWILIO SANDBOX / TEST — joined recipients only; 24-hour free-text window.':'BUSINESS SENDER — free-text within the customer service window.')+' Sender: '+j.sender:'WhatsApp is not configured.';
+      $('waReminders').textContent=j.automaticReminders?'Automatic appointment reminders are enabled in the booking system.':'Automatic appointment reminders are not enabled in this mode.';
+      if(j.demoRecipient)$('waReminders').textContent+=' Automatic customer booking messages use a separate configured demo number.';
+      $('waReview').disabled=!j.configured;$('waDraft').disabled=!j.draftAvailable;
+    }).catch(function(e){waInfo=null;$('waStatus').textContent=e.message;$('waReview').disabled=true;$('waDraft').disabled=true;});
+  }
+  function loadWa(){
+    var n=++waGeneration;var who=$('waFilter').value.trim();
+    return waApi('messages'+(who?'?phone='+encodeURIComponent(who):'')).then(function(j){if(n!==waGeneration)return;
+      var rows=j.items||[];$('waHistoryInfo').textContent=(j.demo?'Demo history only. ':'')+rows.length+' recent message'+(rows.length===1?'':'s')+(j.hasMore?' (latest page; filter by customer for more).':'.');
+      $('waMessages').innerHTML=rows.length?rows.map(function(m){var at=new Date(m.at);var time=isNaN(at.getTime())?'':at.toLocaleString('en-GB',{timeZone:'Asia/Riyadh'});return '<article class="wa-msg '+(m.direction==='incoming'?'incoming':'outgoing')+'"><div class="wa-meta"><strong>'+esc(m.direction==='incoming'?'Received':'Sent')+' · '+esc(m.phone)+'</strong><span>'+esc(time)+'</span></div><p dir="auto">'+esc(m.text||'(No text)')+'</p><div class="wa-meta"><span>'+esc(m.status)+(m.media?' · '+esc(m.media)+' media attachment(s)':'')+(m.errorCode?' · error '+esc(m.errorCode):'')+'</span><button class="btn quiet small" type="button" data-wa-peer="'+esc(m.phone)+'">Reply</button></div></article>';}).join(''):'<p class="hint">No messages yet for this filter.</p>';
+    }).catch(function(e){if(n===waGeneration)$('waMessages').textContent=e.message;});
+  }
+  $('waRefresh').addEventListener('click',loadWa);
+  $('waAll').addEventListener('click',function(){$('waFilter').value='';loadWa();});
+  $('waFilter').addEventListener('change',loadWa);
+  $('waMessages').addEventListener('click',function(e){var b=e.target.closest('[data-wa-peer]');if(b){$('waTo').value=b.dataset.waPeer;$('waConsent').checked=false;$('waFilter').value=b.dataset.waPeer;waReset();loadWa();$('waBody').focus();}});
+  $('waAppointments').addEventListener('click',function(){showView('main');$('apptTitle').scrollIntoView({block:'start',behavior:'smooth'});});
+  ['waTo','waBody','waConsent'].forEach(function(id){$(id).addEventListener('input',waReset);});
+  $('waCancel').addEventListener('click',waReset);
+  $('waFollowup').addEventListener('click',function(){$('waInstruction').value='Write a polite customer-service follow-up asking whether the customer needs additional assistance. Do not invent details.';$('waDraft').click();});
+  $('waDraft').addEventListener('click',function(){
+    var btn=this;btn.disabled=true;waToast('Preparing a draft…');waReset();
+    waApi('draft',{instruction:$('waInstruction').value,language:$('waLanguage').value}).then(function(j){$('waBody').value=j.draft;waToast(j.demo?'Sample demo draft — not generated using a live model.':'Draft ready. Review and edit before sending.');}).catch(function(e){waToast(e.message,true);}).finally(function(){btn.disabled=!(waInfo&&waInfo.draftAvailable);});
+  });
+  $('waReview').addEventListener('click',function(){
+    var to=waDigits($('waTo').value),body=$('waBody').value.trim();
+    if(!waInfo||!waInfo.configured)return waToast('Connect WhatsApp first.',true);
+    if(!to||!body||!$('waConsent').checked)return waToast('Enter a valid number, write a message and confirm recipient consent.',true);
+    var id=Array.from(crypto.getRandomValues(new Uint8Array(16)),function(x){return x.toString(16).padStart(2,'0');}).join('');
+    waPending={to:to,body:body,confirm:true,consent:true,requestId:id};
+    $('waExact').textContent=(waInfo.mode==='local-demo'?'Demo preview for ':'Send to ')+to;$('waPreview').textContent=body;$('waConfirm').hidden=false;$('waSend').disabled=false;waToast('Verify the number and text before confirming.');
+  });
+  $('waSend').addEventListener('click',function(){
+    if(waBusy||!waPending)return;var request=waPending;waReset();waBusy=true;$('waReview').disabled=true;waToast('Submitting message…');
+    waApi('send',request).then(function(j){waToast(j.demo?'Demo recorded; no real WhatsApp message sent.':'Submitted to Twilio. Check status in the history; submitted does not mean delivered.');$('waBody').value='';$('waConsent').checked=false;$('waFilter').value=request.to;loadWa();}).catch(function(e){waToast(e.message+' Refresh conversation history before retrying.',true);loadWa();}).finally(function(){waBusy=false;$('waReview').disabled=!(waInfo&&waInfo.configured);});
+  });
+  setInterval(function(){if(view==='wa')loadWa();},20000);
 
   /* ---- outgoing tab ---- */
   var outs = null;
@@ -1047,7 +1344,7 @@
 
   function render() {
     $('clinic').textContent = state.clinicName;
-    document.title = state.clinicName + ' phone desk';
+    document.title = 'Wakeel AI · ' + state.clinicName;
     $('clinicNumber').textContent = state.clinicNumber ? phone(state.clinicNumber) : '';
     renderSummary(); renderSetup(); renderLine(); renderRows(); renderAppts();
     $('tests').hidden = !state.testCalls || view !== 'main';
@@ -1068,8 +1365,8 @@
   function load() {
     return fetch('/api/state', { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (s) { state = s; $('offline').hidden = true; render(); })
-      .catch(function () { $('offline').hidden = false; if (!state) $('today').textContent = ''; });
+      .then(function (s) { state = s; $('offline').hidden = true; $('connection').dataset.status = 'online'; $('connection').textContent = 'Server connected'; render(); })
+      .catch(function () { $('offline').hidden = false; $('connection').dataset.status = 'offline'; $('connection').textContent = 'Server offline'; if (!state) $('today').textContent = ''; });
   }
 
   function toast(text, bad) {
