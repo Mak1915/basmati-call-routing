@@ -22,6 +22,7 @@ const fixtures = require('./lib/fixtures');
 const { createAI } = require('./lib/ai');
 const { createSheet } = require('./lib/sheet');
 const { createWhatsApp } = require('./lib/whatsapp');
+const { createWhatsAppDesk } = require('./lib/whatsapp-desk');
 const { createPipeline } = require('./lib/pipeline');
 
 loadEnvFile(path.join(__dirname, '.env'));
@@ -35,6 +36,13 @@ const DASH_PASS = process.env.DASHBOARD_PASSWORD || '';
 const TEST_CALLS = process.env.TEST_CALLS === '1';
 const VERIFY_TWILIO = Boolean(PUBLIC_URL && TWILIO_TOKEN);
 
+const waLocalDemo = !PUBLIC_URL && !TWILIO_SID && TEST_CALLS;
+const whatsappDesk = createWhatsAppDesk({
+  demo: waLocalDemo, sid: TWILIO_SID, token: TWILIO_TOKEN, from: process.env.TWILIO_WHATSAPP_FROM,
+  base: process.env.TWILIO_API_BASE, demoCustomer: process.env.DEMO_CUSTOMER_WHATSAPP,
+  aiKey: process.env.GEMINI_API_KEY, aiBase: process.env.GEMINI_API_BASE, aiModel: process.env.GEMINI_MODEL,
+  autoReminders: process.env.AUTO_REMINDERS !== '0',
+});
 const config = loadConfig();
 const users = config.users;
 const stages = config.stages; // groups of positions in `users`: everyone in a group rings at the same time
@@ -583,6 +591,24 @@ const server = http.createServer(async (req, res) => {
     if (route === '/' && req.method === 'GET') {
       const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
       return send(res, 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });
+    }
+
+    if (route.startsWith('/api/whatsapp/')) {
+      const response = (status, data) => send(res, status, JSON.stringify(data), 'application/json', { 'Cache-Control': 'no-store' });
+      // Do not expose WhatsApp history or sending on an unauthenticated production install.
+      if (!DASH_PASS && !waLocalDemo) return response(403, { error: 'Protect the business desk with a dashboard password first.' });
+      if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && ![PUBLIC_URL, 'http://' + req.headers.host].includes(req.headers.origin))) return response(403, { error: 'Origin not allowed.' });
+      try {
+        if (route === '/api/whatsapp/status' && req.method === 'GET') return response(200, whatsappDesk.status());
+        if (route === '/api/whatsapp/messages' && req.method === 'GET') return response(200, await whatsappDesk.list(url.searchParams.get('phone') || ''));
+        if (req.method === 'POST' && ['/api/whatsapp/send','/api/whatsapp/draft'].includes(route)) {
+          if (req.headers['x-wakeel-whatsapp'] !== '1' || !String(req.headers['content-type'] || '').startsWith('application/json')) return response(403, { error: 'Invalid WhatsApp request.' });
+          let input; try { input = JSON.parse(await readBody(req)); } catch { return response(400, { error: 'Invalid message request.' }); }
+          if (!input || typeof input !== 'object') return response(400, { error: 'Invalid message request.' });
+          return response(200, await (route.endsWith('/send') ? whatsappDesk.send(input) : whatsappDesk.draft(input)));
+        }
+        return response(404,{error:'Unknown WhatsApp action.'});
+      } catch (err) { return response(err.status || 502, { error: err.status ? err.message : 'WhatsApp service is temporarily unavailable. Check history before retrying a send.' }); }
     }
 
     if (route === '/api/state' && req.method === 'GET') {
