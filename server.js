@@ -25,6 +25,7 @@ const { createWhatsApp } = require('./lib/whatsapp');
 const { createWhatsAppDesk } = require('./lib/whatsapp-desk');
 const { createPipeline } = require('./lib/pipeline');
 const { createBookingAutomation } = require('./lib/booking-automation');
+const { createVoiceReceptionist } = require('./lib/voice-receptionist');
 
 loadEnvFile(path.join(__dirname, '.env'));
 
@@ -76,7 +77,7 @@ let sheetTranscripts = { at: 0, data: null };
 
 const pipeline = createPipeline({
   calls,
-  users,
+  users: [...users, { id: 'voice-ai', name: 'Wakeel AI' }],
   config,
   save,
   ai: createAI({
@@ -101,6 +102,25 @@ const pipeline = createPipeline({
     autoRetryMs: process.env.AUTO_RETRY_MS ? Number(process.env.AUTO_RETRY_MS) : null,
     autoReminders: process.env.AUTO_REMINDERS !== '0',
   },
+});
+
+// Voice demo uses the existing protected sheet. Requests stay Needs review.
+const voiceReceptionist = createVoiceReceptionist({
+  config, calls, save,
+  onRequest: async (call, fields) => {
+    if (!sheetClient.configured) throw Error('Sheet not connected');
+    const phrase = 'Voice demo request — staff must confirm availability.';
+    await sheetClient.upsertAppointment({
+      id: call.id, date: fields.date, time: fields.time,
+      patient: fields.patientName, phone: fields.patientPhone, treatment: fields.treatment,
+      status: 'Needs review', language: fields.language === 'ar' ? 'Arabic' : 'English',
+      notes: phrase, waConsentPhone: '',
+    });
+    call.analysis = { ...fields, status: 'done', outcome: 'Needs review', booked: false,
+      wantsAppointment: true, summary: phrase, reviewReason: phrase, source: 'voice-ai', at: now() };
+    save();
+    if (call.endedAt) await pipeline.onFinish(call);
+  }
 });
 
 function loadCalls() {
@@ -201,6 +221,10 @@ function finish(call, totalSeconds) {
     call.talkSeconds = Math.max(0, Math.round((Date.parse(call.endedAt) - Date.parse(call.answeredAt)) / 1000));
   }
   save();
+  if (first && call.answeredBy === 'voice-ai' && !call.analysis) {
+    call.analysis = { status: 'done', outcome: 'Not booked', booked: false, wantsAppointment: false,
+      summary: 'Voice AI demo call; no appointment request saved.', source: 'voice-ai', at: now() };
+  }
   if (first) pipeline.onFinish(call);
 }
 
@@ -337,6 +361,10 @@ const webhooks = {
     const call = ensureCall(p);
     save();
     console.log(`Incoming call ${call.id} from ${call.from || 'hidden number'}`);
+    if (voiceReceptionist.canAnswer(p)) {
+      const body = voiceReceptionist.body(call);
+      if (body) return xml(body);
+    }
     if (config.menu) {
       // Press 1 to book (the patient speaks, the AI writes it up). Press 0, or nothing, rings the staff.
       return xml(
@@ -345,6 +373,20 @@ const webhooks = {
       );
     }
     return xml(say(config.greeting) + '<Redirect method="POST">/twilio/next?i=0</Redirect>');
+  },
+
+  'voice-ai-end'(q, p) {
+    const call = ensureCall(p);
+    const exit = call.voiceAI && call.voiceAI.exit;
+    if (exit === 'end') {
+      finish(call);
+      return xml(say('Thank you. Goodbye.') + '<Hangup/>');
+    }
+    if (call.answeredBy === 'voice-ai') {
+      call.answeredBy = null; call.answeredAt = null;
+    }
+    save();
+    return xml(say('Please hold while we connect you to our team.') + '<Redirect method="POST">/twilio/next?i=0</Redirect>');
   },
 
   menu(q, p) {
@@ -902,7 +944,7 @@ function stateForDashboard() {
     timezone: config.timezone,
     ringSeconds: config.ringSeconds,
     recordCalls: config.recordCalls,
-    users: users.map(({ id, name, place, phone }) => ({ id, name, place, phone })),
+    users: [...users.map(({ id, name, place, phone }) => ({ id, name, place, phone })), { id: 'voice-ai', name: 'Wakeel AI', place: 'AI voice demo', phone: '' }],
     callerIds: CALLER_IDS,
     stages: stages.map((g) => g.map((i) => users[i].id)),
     integrations: pipeline.status(),
@@ -1014,7 +1056,11 @@ function loadConfig() {
   return cfg;
 }
 
+voiceReceptionist.attach(server);
 if (require.main === module) {
+  if (process.env.AI_RECEPTIONIST === '1' && !voiceReceptionist.ready) {
+    console.warn('Voice AI demo not enabled: check required environment variables and ws dependency. Normal routing remains active.');
+  }
   server.listen(PORT, () => {
     console.log(`${config.clinicName} phone desk is running on port ${PORT}`);
     console.log(`Rings in order: ${stages.map((g) => g.map((i) => users[i].name).join(' + ')).join(' > ')} > voicemail (${config.ringSeconds}s each)`);
