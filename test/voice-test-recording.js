@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {createVoiceTestRecording}=require('../lib/voice-test-recording');
+const env={VOICE_TEST_RECORDING:'1',TWILIO_ACCOUNT_SID:'AC'+'a'.repeat(32),TWILIO_AUTH_TOKEN:'mock',PUBLIC_URL:'https://example.test'};
+const id='CA'+'b'.repeat(32),sid='RE'+'c'.repeat(32), requests=[];
+const mock=async(url,opts)=>{requests.push({url,body:Object.fromEntries(opts.body)});return {ok:true,json:async()=>({sid})};};
+(async()=>{
+ const r=createVoiceTestRecording({env,fetchImpl:mock,log(){}});
+ const c={id,analysis:{status:'done',outcome:'Needs review',source:'voice-ai'}};
+ assert(r.enabled);assert(!await r.start(c));assert.equal(requests.length,0);
+ c.voiceRecording={consentAt:'2026-12-14T00:00:00Z'};
+ assert(await r.start(c));assert(!await r.start(c));assert.equal(requests.length,1);
+ assert.equal(requests[0].body.RecordingTrack,'both');assert.equal(requests[0].body.RecordingChannels,'dual');
+ assert.equal(requests[0].body.RecordingStatusCallback,'https://example.test/twilio/voice-ai-recording');
+ assert(await r.stop(c));assert.equal(requests[1].body.Status,'stopped');
+ const callback={CallSid:id,AccountSid:env.TWILIO_ACCOUNT_SID,RecordingSid:sid,RecordingStatus:'completed',RecordingDuration:'30'};
+ assert(!r.acceptCallback(c,{...callback,CallSid:'CA'+'e'.repeat(32)}));
+ assert(!r.acceptCallback(c,{...callback,RecordingSid:'RE'+'e'.repeat(32)}));
+ assert(r.acceptCallback(c,callback));assert.equal(c.recording.seconds,30);assert.equal(c.analysis.outcome,'Needs review');
+ const off=createVoiceTestRecording({env:{...env,VOICE_TEST_RECORDING:'0'},fetchImpl:mock});
+ assert(!await off.start({id,voiceRecording:{consentAt:'yes'}}));
+ assert.equal(requests.length,2);
+ const fail=createVoiceTestRecording({env,fetchImpl:async()=>{throw Error('fake timeout');},log(){}});
+ const other={id,voiceRecording:{consentAt:'yes'}};
+ assert(!await fail.start(other));assert.equal(other.voiceRecording.status,'start_unknown');assert(!await fail.stop(other));
+ console.log('PASS: explicit consent, no duplicate start, both tracks, authenticated callback matching, stop before transfer, booking preservation, default off');
+})().catch(e=>{console.error(e);process.exitCode=1;});

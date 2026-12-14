@@ -26,6 +26,7 @@ const { createWhatsAppDesk } = require('./lib/whatsapp-desk');
 const { createPipeline } = require('./lib/pipeline');
 const { createBookingAutomation } = require('./lib/booking-automation');
 const { createVoiceReceptionist } = require('./lib/voice-receptionist');
+const { createVoiceTestRecording }=require('./lib/voice-test-recording');
 
 loadEnvFile(path.join(__dirname, '.env'));
 
@@ -104,6 +105,7 @@ const pipeline = createPipeline({
   },
 });
 
+const voiceTestRecording=createVoiceTestRecording({save});
 // Voice demo uses the existing protected sheet. Requests stay Needs review.
 const voiceReceptionist = createVoiceReceptionist({
   config, calls, save,
@@ -362,6 +364,10 @@ const webhooks = {
     save();
     console.log(`Incoming call ${call.id} from ${call.from || 'hidden number'}`);
     if (voiceReceptionist.canAnswer(p)) {
+      if (voiceTestRecording.enabled && config.recordCalls !== false) {
+        call.voiceRecording={offeredAt:now()};save();
+        return xml('<Gather numDigits="1" timeout="7" method="POST" action="/twilio/voice-ai-consent">'+say('This is a test call. To allow recording, press 1. To continue without recording, press 2.')+'</Gather><Redirect method="POST">/twilio/voice-ai-consent</Redirect>');
+      }
       const body = voiceReceptionist.body(call);
       if (body) return xml(body);
     }
@@ -375,12 +381,33 @@ const webhooks = {
     return xml(say(config.greeting) + '<Redirect method="POST">/twilio/next?i=0</Redirect>');
   },
 
-  'voice-ai-end'(q, p) {
+  async 'voice-ai-consent'(q,p) {
+    const call=calls.get(p.CallSid);
+    if(!call||!call.voiceRecording?.offeredAt||!voiceReceptionist.canAnswer(p)||call.endedAt) return xml(say('The test session is unavailable.')+'<Hangup/>');
+    const body=voiceReceptionist.body(call);
+    if(!body)return xml(say('The test session is unavailable.')+'<Hangup/>');
+    if(p.Digits==='1'&&voiceTestRecording.enabled&&config.recordCalls!==false){
+      call.voiceRecording.consentAt=now();save();
+      await voiceTestRecording.start(call);
+    }
+    return xml(body);
+  },
+
+  'voice-ai-recording'(q,p) {
+    // Do not route this recording back through booking extraction or send WhatsApp.
+    if(VERIFY_TWILIO)voiceTestRecording.acceptCallback(calls.get(p.CallSid),p);
+    return '';
+  },
+
+  async 'voice-ai-end'(q, p) {
     const call = ensureCall(p);
     const exit = call.voiceAI && call.voiceAI.exit;
     if (exit === 'end') {
       finish(call);
       return xml(say('Thank you. Goodbye.') + '<Hangup/>');
+    }
+    if (call.voiceRecording?.attempted && !await voiceTestRecording.stop(call)) {
+      finish(call);return xml(say('Please call the team directly. Goodbye.')+'<Hangup/>');
     }
     if (call.answeredBy === 'voice-ai') {
       call.answeredBy = null; call.answeredAt = null;
@@ -643,7 +670,7 @@ const server = http.createServer(async (req, res) => {
         console.warn(`Rejected ${route}: Twilio signature did not match. Check PUBLIC_URL and TWILIO_AUTH_TOKEN.`);
         return send(res, 403, 'Forbidden', 'text/plain');
       }
-      const out = handler(Object.fromEntries(url.searchParams), p);
+      const out = await handler(Object.fromEntries(url.searchParams), p);
       return send(res, 200, out || xml(''), 'text/xml');
     }
 
