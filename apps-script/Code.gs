@@ -29,6 +29,9 @@ const APPT_COLS = [
   ['Treatment', 'treatment'], ['Status', 'status'], ['Language', 'language'],
   ['Confirmation sent', 'confirmation'], ['Reminder sent', 'reminder'], ['Notes', 'notes'],
   ['Doctor', 'doctor'], ['Patient reply', 'reply'],
+  ['WhatsApp consent phone', 'waConsentPhone'], ['WA confirmation key', 'waConfirmationKey'],
+  ['WA reminder key','waReminderKey'], ['WA last reply ID','waLastReplySid'],
+  ['WA confirmation submitted at','waConfirmationAt'],
 ];
 const TABS = {
   Appointments: { cols: APPT_COLS, statusCol: 7, sortBy: [{ column: 2, ascending: true }, { column: 3, ascending: true }] },
@@ -68,6 +71,17 @@ function doPost(e) {
         return json_({ ok: true, calls: read_('Calls').filter(function (r) { return r.transcript; }).map(function (r) { return { id: r.id, transcript: r.transcript }; }) });
       case 'updateAppointment':
         return json_({ ok: update_('Appointments', req.id, req.fields || {}) });
+      case 'claimWhatsApp':
+        return json_({ok:true, claimed: claimWA_(req.id, req.fields || {})});
+      case 'finishWhatsApp':
+        return json_({ok:true, applied: finishWA_(req.id, req.fields || {})});
+      case 'applyWhatsAppReply':
+        return json_({ok:true, applied: replyWA_(req.id, req.fields || {})});
+      case 'optOutWhatsApp':
+        read_('Appointments').filter(function(r){return r.waConsentPhone === req.phone;}).forEach(function(r){
+          update_('Appointments',r.id,{waConsentPhone:'',waLastReplySid:addSID_(r.waLastReplySid,req.sid)});
+        });
+        return json_({ok:true});
       case 'deleteAppointment':
         remove_('Appointments', req.id);
         return json_({ ok: true });
@@ -195,6 +209,47 @@ function update_(name, id, fields) {
     if (fields[c[1]] !== undefined) sh.getRange(row, i + 1).setNumberFormat('@').setValue(String(fields[c[1]]));
   });
   return true;
+}
+
+// All claims/replies run under the existing Apps Script lock.
+function waRow_(id) {
+  return read_('Appointments').find(function(r){return r.id === id;});
+}
+function waMatch_(r,f) {
+  if (!r || r.status !== 'Booked' || r.waConsentPhone !== f.phone || r.phone !== f.phone ||
+      [r.date,r.time,r.phone].join('|') !== f.key) return false;
+  return new Date(r.date+'T'+r.time+':00+03:00').getTime() > Date.now();
+}
+function claimWA_(id,f) {
+  const r=waRow_(id);
+  if (!waMatch_(r,f) || ['Not approved','Reschedule requested','Cancel requested'].indexOf(r.reply)>=0) return false;
+  if (f.kind !== 'confirmation' && f.kind !== 'reminder') return false;
+  const field=f.kind==='confirmation'?'waConfirmationKey':'waReminderKey';
+  if (r[field] === f.key) return false;
+  if (f.kind==='reminder' && (r.waConfirmationKey!==f.key || !/^Submitted/i.test(r.confirmation))) return false;
+  const fields={}; fields[field]=f.key; fields[f.kind]='Pending — review if interrupted';
+  return update_('Appointments',id,fields);
+}
+function finishWA_(id,f) {
+  const r=waRow_(id);
+  if (!r || (f.kind!=='confirmation' && f.kind!=='reminder')) return false;
+  const field=f.kind==='confirmation'?'waConfirmationKey':'waReminderKey';
+  if (r[field]!==f.key || !/^Pending/.test(r[f.kind])) return false;
+  const fields={}; fields[f.kind]=f.message;
+  if(f.kind==='confirmation' && /^Submitted/.test(f.message)) fields.waConfirmationAt=f.at || '';
+  return update_('Appointments',id,fields);
+}
+function addSID_(previous,sid) {
+  return String(previous||'').split(',').filter(Boolean).concat([sid]).slice(-30).join(',');
+}
+function replyWA_(id,f) {
+  const r=waRow_(id);
+  if (!waMatch_(r,f) || String(r.waLastReplySid||'').split(',').indexOf(f.sid)>=0 ||
+      (r.waConfirmationKey!==f.key && r.waReminderKey!==f.key) ||
+      ['Approved','Reschedule requested','Cancel requested','Help'].indexOf(f.reply)<0) return false;
+  const fields={waLastReplySid:addSID_(r.waLastReplySid,f.sid)};
+  if(f.reply!=='Help') fields.reply=f.reply;
+  return update_('Appointments',id,fields);
 }
 
 function removeTest_() {

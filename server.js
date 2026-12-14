@@ -24,6 +24,7 @@ const { createSheet } = require('./lib/sheet');
 const { createWhatsApp } = require('./lib/whatsapp');
 const { createWhatsAppDesk } = require('./lib/whatsapp-desk');
 const { createPipeline } = require('./lib/pipeline');
+const { createBookingAutomation } = require('./lib/booking-automation');
 
 loadEnvFile(path.join(__dirname, '.env'));
 
@@ -58,6 +59,19 @@ const calls = new Map();
 loadCalls();
 
 const sheetClient = createSheet({ url: process.env.SHEET_WEBHOOK_URL, secret: process.env.SHEET_SECRET });
+const waClient=createWhatsApp({sid:TWILIO_SID,token:TWILIO_TOKEN,from:process.env.TWILIO_WHATSAPP_FROM,base:process.env.TWILIO_API_BASE});
+const day3Requested=process.env.WA_BOOKING_AUTOMATION==='1';
+if(day3Requested && (!VERIFY_TWILIO || !DASH_PASS)) throw Error('Day 3 requires PUBLIC_URL, TWILIO_AUTH_TOKEN and DASHBOARD_PASSWORD.');
+const bookingAutomation=day3Requested ? createBookingAutomation({
+  sheet:sheetClient,wa:waClient,business:process.env.WA_BUSINESS_NAME || config.clinicName,
+  demoPhone:process.env.DEMO_CUSTOMER_WHATSAPP,
+  templates:{
+    confirmation_en:process.env.WA_CONFIRMATION_EN,
+    confirmation_ar:process.env.WA_CONFIRMATION_AR,
+    reminder_en:process.env.WA_REMINDER_EN,
+    reminder_ar:process.env.WA_REMINDER_AR,
+  },
+}) : null;
 let sheetTranscripts = { at: 0, data: null };
 
 const pipeline = createPipeline({
@@ -74,8 +88,9 @@ const pipeline = createPipeline({
     retryMs: process.env.AI_RETRY_MS === undefined ? undefined : Number(process.env.AI_RETRY_MS),
   }),
   sheet: sheetClient,
-  wa: createWhatsApp({ sid: TWILIO_SID, token: TWILIO_TOKEN, from: process.env.TWILIO_WHATSAPP_FROM, base: process.env.TWILIO_API_BASE }),
+  wa: waClient,
   env: {
+    bookingAutomation,
     publicUrl: PUBLIC_URL,
     sheetLink: process.env.SHEET_URL || '',
     clinicRepWhatsApp: process.env.CLINIC_REP_WHATSAPP || '',
@@ -571,6 +586,13 @@ const server = http.createServer(async (req, res) => {
 
     if (route.startsWith('/twilio/')) {
       if (req.method !== 'POST') return send(res, 405, 'Method not allowed', 'text/plain');
+      if (route === '/twilio/whatsapp') {
+        if (!bookingAutomation || !VERIFY_TWILIO) return send(res,404,'Not found','text/plain');
+        const params=Object.fromEntries(new URLSearchParams(await readBody(req)));
+        if (!validTwilioSignature(req,params)) return send(res,403,'Forbidden','text/plain');
+        const reply=await bookingAutomation.inbound(params);
+        return send(res,200,xml(reply ? '<Message>'+esc(reply)+'</Message>' : ''),'text/xml');
+      }
       const handler = webhooks[route.slice('/twilio/'.length)];
       if (!handler) return send(res, 404, 'Not found', 'text/plain');
       const body = await readBody(req);

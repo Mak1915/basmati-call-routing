@@ -503,7 +503,7 @@
       <label>From <input type="date" id="apFrom"></label>
       <label>To <input type="date" id="apTo"></label>
       <label>Doctor <input type="search" id="apDoc" placeholder="Any" dir="auto"></label>
-      <label>Reply <select id="apReply"><option value="">All</option><option>Approved</option><option>Not approved</option><option>Not responded</option></select></label>
+      <label>Reply <select id="apReply"><option value="">All</option><option>Approved</option><option>Not approved</option><option>Not responded</option><option>Reschedule requested</option><option>Cancel requested</option></select></label>
       <button type="button" class="btn quiet small" id="calToggle">Calendar</button>
       <label id="cidWrap" hidden>Patient sees <select id="cidSel"></select></label>
       <button type="button" class="btn quiet small" id="apClear">Clear</button>
@@ -524,6 +524,7 @@
         <label>Doctor<input name="doctor" dir="auto"></label>
         <label>Language of messages<select name="language"><option value="English">English</option><option value="Arabic">Arabic (العربية)</option></select></label>
         <label>Notes<input name="notes" dir="auto" placeholder="Optional"></label></div>
+        <label><input type="checkbox" name="waConsent" value="yes"> Customer agreed to WhatsApp booking confirmations and reminders at this number.</label>
         <p class="appt-actions" style="justify-content:flex-start"><button type="submit" class="btn small">Add appointment</button>
         <button type="button" class="btn quiet small" id="newApptCancel">Cancel</button></p><p class="err" hidden></p>
       </form>
@@ -824,6 +825,7 @@
       '<div class="two"><label>Day<input type="date" name="date" value="' + esc(a.date) + '"></label>' +
       '<label>Time<input type="time" name="time" value="' + esc(a.time) + '"></label></div>' +
       '<label>Treatment<input name="treatment" dir="auto" value="' + esc(a.treatment) + '"></label>' +
+      '<label><input type="checkbox" name="waConsent" value="yes"> Customer agreed to WhatsApp booking updates at this number.</label>' +
       '<div class="actions"><button type="submit" class="btn">Confirm booking</button>' +
       (a.outcome === 'Needs review' ? '<button type="button" class="btn quiet" data-notbooked="' + id + '">This is not a booking</button>' : '') +
       '</div><p class="err" hidden></p></form>';
@@ -873,11 +875,12 @@
     else items.push(['ok', 'Google Sheet: connected']);
 
     if (!i.whatsapp.configured) items.push(['warn', 'WhatsApp: not set up']);
-    else if (!i.whatsapp.clinicNumberSet) items.push(['warn', 'WhatsApp: clinic number missing']);
-    else items.push(['ok', 'WhatsApp: ready' + (i.whatsapp.demoNumberEnd ? ', patient messages go to the demo phone ending ' + i.whatsapp.demoNumberEnd : '')]);
+    else if (!i.bookingAutomation && !i.whatsapp.clinicNumberSet) items.push(['warn', 'WhatsApp: clinic number missing']);
+    else items.push(['ok', 'WhatsApp: ready' + (i.whatsapp.demoNumberEnd ? (i.bookingAutomation ? ', automation restricted to the demo phone ending ' : ', patient messages go to the demo phone ending ') + i.whatsapp.demoNumberEnd : '')]);
 
     items.push(i.transcription.configured ? ['ok', 'Transcription: ready'] : ['warn', 'Transcription: not set up']);
-    if (i.autoReminders && i.sheet.configured && i.whatsapp.configured) items.push(['ok', 'Reminders go out by themselves at ' + i.reminderHour + ':00 for the next day']);
+    if (i.bookingAutomation) items.push(['ok','Booking automation: approved templates only, customer consent required' + (i.autoReminders ? '; reminders due within 24 hours' : '; reminders disabled')]);
+    else if (i.autoReminders && i.sheet.configured && i.whatsapp.configured) items.push(['ok', 'Reminders go out by themselves at ' + i.reminderHour + ':00 for the next day']);
     $('setup').innerHTML = items.map(function (x) { return '<li class="' + x[0] + '"><span class="pip-dot"></span><span>' + esc(x[1]) + '</span></li>'; }).join('');
   }
 
@@ -992,7 +995,7 @@
   function remindersDue() {
     if (!appts || !appts.rows) return 0;
     var tomorrow = ymd(Date.now() + 86400000);
-    return appts.rows.filter(function (r) { return r.date === tomorrow && r.status === 'Booked' && !/^sent/i.test(r.reminder || ''); }).length;
+    return appts.rows.filter(function (r) { return r.date === tomorrow && r.status === 'Booked' && !/^(sent|submitted)/i.test(r.reminder || ''); }).length;
   }
 
   function renderCid() {
@@ -1036,12 +1039,12 @@
     function key(r) { return (r.date || '9999-99-99') + ' ' + (r.time || '99:99'); }
     rows.sort(function (a, b) { return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0; });
     var n = remindersDue();
-    $('remind').textContent = n ? "Send tomorrow's reminders (" + n + ')' : "Send tomorrow's reminders";
+    $('remind').textContent = state && state.integrations.bookingAutomation ? 'Run WhatsApp automation now' : n ? "Send tomorrow's reminders (" + n + ')' : "Send tomorrow's reminders";
     box.innerHTML = rows.map(function (r) {
       var kind = r.status === 'Booked' ? 'booked' : r.status === 'Needs review' ? 'review' : 'quiet';
-      var rem = /^sent/i.test(r.reminder || '') ? '<span class="reminder-sent">' + esc(r.reminder) + '</span>' :
+      var rem = /^(sent|submitted)/i.test(r.reminder || '') ? '<span class="reminder-sent">' + esc(r.reminder) + '</span>' :
         /^failed/i.test(r.reminder || '') ? '<span class="reminder-bad">' + esc(r.reminder) + '</span>' :
-        (r.status === 'Booked' ? '<span class="chip-when">Goes out the day before</span>' : '');
+        (r.reminder ? '<span class="appt-note">' + esc(r.reminder) + '</span>' : r.status === 'Booked' ? '<span class="chip-when">' + (state && state.integrations.bookingAutomation ? (r.waConsentPhone ? 'Due within 24 hours' : 'Consent required') : 'Goes out the day before') + '</span>' : '');
       if (editingAppt === r.id) {
         return '<form class="appt-edit" data-apptform="' + esc(r.id) + '">' +
           '<div class="two"><label>Patient name<input name="patient" dir="auto" value="' + esc(r.patient) + '"></label>' +
@@ -1052,6 +1055,7 @@
           '<label>Doctor<input name="doctor" dir="auto" value="' + esc(r.doctor || '') + '"></label>' +
           '<label>Language of messages<select name="language"><option value="English"' + (/arab/i.test(r.language || '') ? '' : ' selected') + '>English</option><option value="Arabic"' + (/arab/i.test(r.language || '') ? ' selected' : '') + '>Arabic (العربية)</option></select></label>' +
           '<label>Notes<input name="notes" dir="auto" value="' + esc(r.notes || '') + '"></label></div>' +
+          '<label><input type="checkbox" name="waConsent" value="yes"' + (r.waConsentPhone && r.waConsentPhone === r.phone ? ' checked' : '') + '> Customer agreed to WhatsApp booking updates at this number.</label>' +
           '<p class="appt-actions" style="justify-content:flex-start"><button type="submit" class="btn small">Save</button>' +
           '<button type="button" class="btn quiet small" data-apptcancel>Cancel</button></p><p class="err" hidden></p></form>';
       }
@@ -1061,8 +1065,8 @@
         '<span dir="auto">' + esc(r.treatment || '') + (r.doctor ? '<span class="appt-note">Dr. ' + esc(String(r.doctor).replace(/^dr\.?\s*/i, '')) + '</span>' : '') + (r.notes ? '<span class="appt-note">' + esc(r.notes) + '</span>' : '') + (/arab/i.test(r.language || '') ? '<span class="appt-note">Messages in Arabic</span>' : '') + '</span>' +
         '<span><span class="chip ' + kind + '">' + esc(r.status) + '</span>' +
         (r.status === 'Booked' ? '<select class="reply-sel" data-reply="' + esc(r.id) + '" aria-label="Patient reply">' +
-          ['Not responded', 'Approved', 'Not approved'].map(function (o) { return '<option' + ((r.reply || 'Not responded') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>' : '') + '</span>' +
-        '<span>' + rem + '</span>' +
+          ['Not responded', 'Approved', 'Not approved', 'Reschedule requested', 'Cancel requested'].map(function (o) { return '<option' + ((r.reply || 'Not responded') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>' : '') + '</span>' +
+        '<span>' + rem + (r.confirmation ? '<span class="appt-note">Confirmation: ' + esc(r.confirmation) + '</span>' : '') + (r.waConsentPhone ? '<span class="appt-note">WhatsApp consent recorded</span>' : '') + '</span>' +
         '<span class="appt-actions">' + (r.phone ? '<button type="button" class="btn quiet small" data-apptcall="' + esc(r.phone) + '">Call</button>' : '') + '<button type="button" class="btn quiet small" data-apptedit="' + esc(r.id) + '">Edit</button>' +
         '<button type="button" class="btn quiet small" data-apptremove="' + esc(r.id) + '">Remove</button></span></div>';
     }).join('');
@@ -1324,6 +1328,11 @@
   $('apClear').addEventListener('click', function () { ['apFrom', 'apTo', 'apDoc', 'apReply', 'cFrom', 'cTo'].forEach(function (id) { $(id).value = ''; }); renderAppts(); if (state) renderRows(); });
   ['cFrom', 'cTo'].forEach(function (id) { $(id).addEventListener('input', function () { if (state) renderRows(); }); });
   $('cClear').addEventListener('click', function () { $('cFrom').value = ''; $('cTo').value = ''; if (state) renderRows(); });
+  $('apptRows').addEventListener('input', function(e) {
+    if(e.target.name==='phone' && e.target.form) {
+      var c=e.target.form.querySelector('[name=waConsent]'); if(c)c.checked=false;
+    }
+  });
   $('apptRows').addEventListener('submit', function (e) {
     var form = e.target.closest('[data-apptform]');
     if (!form) return;
@@ -1382,7 +1391,7 @@
     btns.forEach(function (b) { b.disabled = true; });
     fetch('/api/calls/' + encodeURIComponent(id) + '/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Could not save'); return j; }); })
-      .then(function () { toast(body.action === 'notbooked' ? 'Saved: not a booking.' : 'Booking confirmed. Messages are being sent.'); load(); })
+      .then(function () { toast(body.action === 'notbooked' ? 'Saved: not a booking.' : 'Booking confirmed. Check WhatsApp status in Appointments.'); load(); })
       .catch(function (e2) {
         btns.forEach(function (b) { b.disabled = false; });
         if (err) { err.textContent = e2.message; err.hidden = false; } else toast(e2.message, true);
@@ -1442,7 +1451,7 @@
       .then(function (x) {
         if (!x.ok) { toast(x.d.error || 'Could not send reminders.', true); return; }
         var d = x.d, label = dayText(d.date);
-        if (!d.found) toast('No reminders to send for ' + label + '.');
+        if (!d.found) toast(state && state.integrations.bookingAutomation ? 'No eligible approved-template messages ready.' : 'No reminders to send for ' + label + '.');
         else toast('Reminders for ' + label + ': ' + d.sent + ' sent' + (d.failed ? ', ' + d.failed + ' failed. Open a booking to see why.' : '.'), d.failed > 0);
         return loadAppts(true).then(load);
       })
