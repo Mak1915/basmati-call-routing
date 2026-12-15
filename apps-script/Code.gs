@@ -39,19 +39,19 @@ const TABS = {
 };
 
 function doGet() {
-  return text_('The Basmati Dental Clinic sheet script is running.');
+  return text_('Wakeel AI sheet script is running. Smart rescheduling demo v3.');
 }
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
   let locked = false;
   try {
-    lock.waitLock(25000);
-    locked = true;
     const req = JSON.parse(e.postData.contents);
     if (req.secret !== SECRET) {
       return json_({ ok: false, error: 'Wrong secret. SECRET in the Apps Script must match SHEET_SECRET on the server.' });
     }
+    lock.waitLock(25000);
+    locked = true;
     switch (req.action) {
       case 'ping':
         sheet_('Appointments');
@@ -75,6 +75,8 @@ function doPost(e) {
         return json_({ok:true, claimed: claimWA_(req.id, req.fields || {})});
       case 'finishWhatsApp':
         return json_({ok:true, applied: finishWA_(req.id, req.fields || {})});
+      case 'rescheduleWhatsApp':
+        return json_({ok:true, result:rescheduleWA_(req.id, req.fields || {})});
       case 'applyWhatsAppReply':
         return json_({ok:true, applied: replyWA_(req.id, req.fields || {})});
       case 'optOutWhatsApp':
@@ -171,7 +173,8 @@ function upsert_(name, obj) {
     row = Math.max(sh.getLastRow(), 1) + 1;
   }
   const range = sh.getRange(row, 1, 1, n);
-  range.setNumberFormat('@'); // plain text, so dates, times and +966 numbers stay exactly as written
+  // Keep the existing Google Sheets column types and formatting.
+  // All appointment and call fields are sent as strings. Do not set number formats on typed tables.
   range.setValues([values.map(function (v) { return v === null ? '' : String(v); })]);
   const last = sh.getLastRow();
   if (last > 2) sh.getRange(2, 1, last - 1, n).sort(tab.sortBy);
@@ -205,9 +208,10 @@ function update_(name, id, fields) {
   const sh = sheet_(name);
   const row = find_(sh, id);
   if (!row) return false;
-  tab.cols.forEach(function (c, i) {
-    if (fields[c[1]] !== undefined) sh.getRange(row, i + 1).setNumberFormat('@').setValue(String(fields[c[1]]));
-  });
+  const range=sh.getRange(row,1,1,tab.cols.length);
+  const old=range.getValues()[0];
+  const next=tab.cols.map(function(c,i){return fields[c[1]]===undefined?old[i]:String(fields[c[1]]);});
+  range.setValues([next]);
   return true;
 }
 
@@ -249,7 +253,67 @@ function replyWA_(id,f) {
       ['Approved','Reschedule requested','Cancel requested','Help'].indexOf(f.reply)<0) return false;
   const fields={waLastReplySid:addSID_(r.waLastReplySid,f.sid)};
   if(f.reply!=='Help') fields.reply=f.reply;
+  if(['Approved','Cancel requested'].indexOf(f.reply)>=0)fields.notes=String(r.notes||'').replace(/(?:^|\s)\[WA reschedule request: [^\]]*\]/g,'').trim();
   return update_('Appointments',id,fields);
+}
+
+// Writes a pending preference, or changes the actual demo appointment under the same
+// script lock used by all other booking operations. Never invent a real doctor schedule.
+function rescheduleWA_(id,f) {
+  const all=read_('Appointments'), r=all.find(function(x){return x.id===id;});
+  if(!waMatch_(r,f)||[r.waConfirmationKey,r.waReminderKey].indexOf(f.key)<0||
+    String(r.waLastReplySid||'').split(',').indexOf(f.sid)>=0||
+    !/^(SM|MM)[0-9a-f]{32}$/i.test(f.sid||'')||r.reply==='Cancel requested')
+    return {state:'stale'};
+  if(all.filter(function(x){return x.phone===f.phone&&x.status==='Booked'&&x.waConsentPhone===f.phone&&new Date(x.date+'T'+x.time+':00+03:00').getTime()>Date.now()&&[x.waConfirmationKey,x.waReminderKey].indexOf([x.date,x.time,x.phone].join('|'))>=0;}).length!==1)return {state:'stale'};
+  function minute(t){const m=/^(\d{2}):(\d{2})$/.exec(t||'');return m&&+m[1]<24&&+m[2]<60?+m[1]*60 + +m[2]:-1;}
+  function validDate(d){if(!/^20\d{2}-\d{2}-\d{2}$/.test(d||''))return false;const t=new Date(d+'T12:00:00Z');return !isNaN(t.getTime())&&t.toISOString().slice(0,10)===d;}
+  function doctor(x){return String(x||'').trim().toLowerCase().replace(/^dr\.?\s*/,'');}
+  function day(d){return new Date(d+'T12:00:00Z').getUTCDay();}
+  function plus(d,n){const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);}
+  function label(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+  const d=validDate(f.date)?f.date:'', t=minute(f.time)>=0?f.time:'';
+  const dr=doctor(r.doctor);
+  const demo=f.mode==='demo' && f.phone === f.demoPhone && !!dr;
+  const duration=30, open=dr==='demo'?600:540, close=dr==='demo'?840:1080;
+  const notes=String(r.notes||'').replace(/(?:^|\s)\[WA reschedule request: [^\]]*\]/g,'').trim();
+  const sid=addSID_(r.waLastReplySid,f.sid);
+  function pending(state,options){
+    const mark='[WA reschedule request: '+(d||'?')+' '+(t||'?')+']';
+    update_('Appointments',id,{reply:'Reschedule requested',waLastReplySid:sid,notes:(notes?notes+' ':'')+mark});
+    return {state:state,date:d,time:t,options:options||[]};
+  }
+  if(!d||!t)return pending('incomplete');
+  if(!demo)return pending('unverified');
+  function free(dd,mm){
+    if(day(dd)>4||mm<open||mm+duration>close||mm%30!==0||new Date(dd+'T'+label(mm)+':00+03:00').getTime()<=Date.now())return false;
+    return !all.some(function(x){
+      if(x.id===id||x.status!=='Booked'||x.date!==dd)return false;
+      const other=doctor(x.doctor), otherMinute=minute(x.time);
+      if(otherMinute<0)return true;
+      return (x.phone===r.phone||!other||other===dr)&&mm<otherMinute+duration&&otherMinute<mm+duration;
+    });
+  }
+  const mm=minute(t);
+  if(d===r.date&&t===r.time){
+    update_('Appointments',id,{reply:'Approved',waLastReplySid:sid,notes:notes});
+    return {state:'unchanged',date:d,time:t};
+  }
+  if(!free(d,mm)){
+    const opts=[];
+    const today=Utilities.formatDate(new Date(),TIMEZONE,'yyyy-MM-dd');
+    const start=d<today?today:d;
+    for(let offset=0;offset<8&&opts.length<3;offset++){
+      const dd=plus(start,offset);
+      for(let m=open;m+duration<=close&&opts.length<3;m+=duration){
+        if((dd!==r.date||label(m)!==r.time)&&free(dd,m))opts.push({date:dd,time:label(m)});
+      }
+    }
+    return pending('unavailable',opts);
+  }
+  const history='[WA demo rescheduled from '+r.date+' '+r.time+' to '+d+' '+t+']';
+  update_('Appointments',id,{date:d,time:t,reply:'Approved',confirmation:'',reminder:'',waConfirmationKey:'',waReminderKey:'',waConfirmationAt:'',waLastReplySid:sid,notes:(notes?notes+' ':'')+history});
+  return {state:'rescheduled',date:d,time:t};
 }
 
 function removeTest_() {

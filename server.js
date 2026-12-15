@@ -67,6 +67,8 @@ if(day3Requested && (!VERIFY_TWILIO || !DASH_PASS)) throw Error('Day 3 requires 
 const bookingAutomation=day3Requested ? createBookingAutomation({
   sheet:sheetClient,wa:waClient,business:process.env.WA_BUSINESS_NAME || config.clinicName,
   demoPhone:process.env.DEMO_CUSTOMER_WHATSAPP,
+  autoRescheduleDemo:Boolean(process.env.DEMO_CUSTOMER_WHATSAPP)&&(process.env.WA_AUTO_RESCHEDULE_DEMO==='1'||(!String(process.env.WA_BUSINESS_PROFILE||'').trim()&&process.env.WA_AUTO_RESCHEDULE_DEMO!=='0')),
+  onRescheduled:(id,date,time)=>pipeline.reflectWhatsAppReschedule(id,date,time),
   templates:{
     confirmation_en:process.env.WA_CONFIRMATION_EN,
     confirmation_ar:process.env.WA_CONFIRMATION_AR,

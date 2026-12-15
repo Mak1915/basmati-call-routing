@@ -1148,16 +1148,16 @@ html[dir=rtl] .rec-link{text-align:start}
     for(var i=0;i<rows.length;i++){
       var a=rows[i];if(a.direction!=='outgoing'||!ack.test(a.text))continue;
       var at=Date.parse(a.at);
-      var matches=rows.filter(function(m){var dt=at-Date.parse(m.at);return m.direction==='incoming'&&ids.has(m.id)&&dt>=0&&dt<=120000&&keywords.test(m.text);});
+      var matches=rows.filter(function(m){var dt=at-Date.parse(m.at);return m.direction==='incoming'&&ids.has(m.id)&&dt>=0&&dt<=120000&&(keywords.test(m.text)||kind==='rescheduling'&&extractRequestedSlot(m.text).date&&extractRequestedSlot(m.text).time);});
       if(matches.length)return matches[0];
     }
     // No reliable acknowledgement linkage. Don't mislabel an unrelated chat as the request.
     return null;
   }
   function requestCard(r,kind){
-    var id=esc(r.id),isCancel=kind==='cancellation',draft=requestDrafts.get(r.id)||{};
+    var id=esc(r.id),isCancel=kind==='cancellation',mark=/\[WA reschedule request: (\d{4}-\d{2}-\d{2}|\?) (\d{2}:\d{2}|\?)\]/.exec(String(r.notes||'')),draft=requestDrafts.get(r.id)||(mark?{date:mark[1]==='?'?'':mark[1],time:mark[2]==='?'?'':mark[2]}:{});
     return '<article class="request-card" data-request-card="'+id+'"><div class="request-card-head"><div><strong dir="auto" data-no-i18n>'+esc(r.patient||'(name not given)')+'</strong><span class="appt-note" data-no-i18n>'+esc(phone(r.phone))+(r.doctor?' · '+esc(r.doctor):'')+'</span></div><span class="chip review">Awaiting staff review</span></div>'+
-      '<div class="request-detail"><div><small>Original appointment</small><b>'+esc(whenText(r.date,r.time))+'</b></div><div><small>Customer requested</small><strong data-request-slot>'+ (isCancel?'Cancellation':'Requested time not clearly specified') +'</strong><small style="margin-top:9px">Customer message</small><p class="request-source" data-request-source>Loading customer request…</p><button type="button" class="btn quiet small" data-request-chat="'+id+'">Open WhatsApp conversation</button></div></div>'+
+      '<div class="request-detail"><div><small>Original appointment</small><b>'+esc(whenText(r.date,r.time))+'</b></div><div><small>Customer requested</small><strong data-request-slot>'+ (isCancel?'Cancellation':draft.date&&draft.time?esc(whenText(draft.date,draft.time)):'Requested time not clearly specified') +'</strong><small style="margin-top:9px">Customer message</small><p class="request-source" data-request-source>Loading customer request…</p><button type="button" class="btn quiet small" data-request-chat="'+id+'">Open WhatsApp conversation</button></div></div>'+
       '<form class="request-form" data-request-form="'+id+'">'+(!isCancel?'<label>New date<input type="date" name="date" required min="'+esc(ymd(Date.now()))+'" value="'+esc(draft.date||'')+'"></label><label>New time<input type="time" name="time" required value="'+esc(draft.time||'')+'"></label>':'')+
       '<label class="request-verify"><input type="checkbox" name="verified" required> '+(isCancel?'I reviewed this cancellation request.':'I verified the proposed date and time are available.')+'</label>'+
       '<div class="request-actions"><button type="submit" class="btn small">'+(isCancel?'Approve cancellation':'Approve new time')+'</button><button type="button" class="btn quiet small" data-request-reject="'+id+'">Reject request</button></div><p class="err" hidden></p></form></article>';
@@ -1171,7 +1171,8 @@ html[dir=rtl] .rec-link{text-align:start}
     if(!entry.message){src.removeAttribute('data-no-i18n');src.textContent='Request details unavailable in recent WhatsApp history.';return;}
     src.setAttribute('data-no-i18n','');src.textContent=entry.message.text;
     if(kind==='cancellation'){slot.textContent='Cancellation';return;}
-    var d=extractRequestedSlot(entry.message.text);
+    var saved=/\[WA reschedule request: (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})\]/.exec(String(r.notes||''));
+    var d=saved?{date:saved[1],time:saved[2]}:extractRequestedSlot(entry.message.text);
     if(d.date&&d.time){slot.textContent=whenText(d.date,d.time);if(!requestDrafts.has(r.id)){form.elements.date.value=d.date;form.elements.time.value=d.time;}}
     else slot.textContent='Requested time not clearly specified';
   }
