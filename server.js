@@ -74,6 +74,40 @@ const bookingAutomation=day3Requested ? createBookingAutomation({
     reminder_ar:process.env.WA_REMINDER_AR,
   },
 }) : null;
+
+// Twilio's HTTP callback must finish promptly. Queue signed inbound messages,
+// preserve per-customer ordering, and send the actual reply through the REST API.
+// This bounded in-memory demo queue is not a production durable message broker.
+const waInboundSeen=new Map(),waPeerQueues=new Map();
+let waPendingJobs=0;
+function queueWhatsAppInbound(p){
+  if(!bookingAutomation||!waClient.configured||!/^whatsapp:\+/i.test(p.From||'')||p.To!=='whatsapp:'+waClient.from||! /^(?:SM|MM)[\da-f]{32}$/i.test(p.MessageSid||''))return true;
+  const phone=util.normalizePhone(p.From);
+  const demo=util.normalizePhone(process.env.DEMO_CUSTOMER_WHATSAPP);
+  if(!phone||(process.env.DEMO_CUSTOMER_WHATSAPP&&phone!==demo))return true;
+  if(waInboundSeen.has(p.MessageSid))return true;
+  if(waPendingJobs>=200)return false;
+  if(waInboundSeen.size>=4000)waInboundSeen.delete(waInboundSeen.keys().next().value);
+  waInboundSeen.set(p.MessageSid,Date.now());waPendingJobs++;
+  const parent=waPeerQueues.get(phone)||Promise.resolve();
+  const job=parent.catch(()=>{}).then(async()=>{
+    let reply='';
+    try{reply=await bookingAutomation.inbound(p);}
+    catch(err){
+      console.warn('[whatsapp-inbound] Processing failed',p.MessageSid,String(err.message||err).slice(0,160));
+      reply=/[\u0600-\u06ff]/.test(String(p.Body||''))?'عذراً، لم أتمكن من التحقق من طلبك الآن. حاول مرة أخرى بعد قليل أو تواصل مع فريقنا.':'Sorry, I couldn’t verify your request right now. Please try again shortly or contact our team.';
+    }
+    if(reply){
+      const result=await waClient.send(phone,reply);
+      if(!result.ok)console.warn('[whatsapp-inbound] Reply delivery failed',p.MessageSid,result.error);
+      else console.log('[whatsapp-inbound] Reply submitted',p.MessageSid,result.sid||'');
+    }
+  }).catch(err=>{console.warn('[whatsapp-inbound] Job failed',p.MessageSid,String(err.message||err).slice(0,120));}).finally(()=>{
+    waPendingJobs--;
+    if(waPeerQueues.get(phone)===job)waPeerQueues.delete(phone);
+  });
+  waPeerQueues.set(phone,job);return true;
+}
 let sheetTranscripts = { at: 0, data: null };
 
 const pipeline = createPipeline({
@@ -659,8 +693,9 @@ const server = http.createServer(async (req, res) => {
         if (!bookingAutomation || !VERIFY_TWILIO) return send(res,404,'Not found','text/plain');
         const params=Object.fromEntries(new URLSearchParams(await readBody(req)));
         if (!validTwilioSignature(req,params)) return send(res,403,'Forbidden','text/plain');
-        const reply=await bookingAutomation.inbound(params);
-        return send(res,200,xml(reply ? '<Message>'+esc(reply)+'</Message>' : ''),'text/xml');
+        if(!queueWhatsAppInbound(params))return send(res,503,'WhatsApp queue busy','text/plain');
+        // Acknowledge immediately; model and Google Sheet work continue in the background.
+        return send(res,200,xml(''),'text/xml');
       }
       const handler = webhooks[route.slice('/twilio/'.length)];
       if (!handler) return send(res, 404, 'Not found', 'text/plain');
