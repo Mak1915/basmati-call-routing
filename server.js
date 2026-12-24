@@ -63,11 +63,16 @@ loadCalls();
 const sheetClient = createSheet({ url: process.env.SHEET_WEBHOOK_URL, secret: process.env.SHEET_SECRET });
 const waClient=createWhatsApp({sid:TWILIO_SID,token:TWILIO_TOKEN,from:process.env.TWILIO_WHATSAPP_FROM,base:process.env.TWILIO_API_BASE});
 const day3Requested=process.env.WA_BOOKING_AUTOMATION==='1';
+const wakeelRouterPilot=process.env.WA_ROUTER_PILOT==='1';
+if(wakeelRouterPilot&&(!day3Requested||!VERIFY_TWILIO||!DASH_PASS||!sheetClient.configured||!/^\+966[0-9]{9}$/.test(util.normalizePhone(process.env.DEMO_CUSTOMER_WHATSAPP)||'')||process.env.WA_GROUP_WORKFLOW==='1'))throw Error('Wakeel router pilot requires signed WhatsApp, a restricted Saudi demo phone, Google Sheet and dashboard password; disable old group flag.');
+const groupWorkflowEnabled=process.env.WA_GROUP_WORKFLOW==='1';
+if(groupWorkflowEnabled&&(!day3Requested||!process.env.DEMO_CUSTOMER_WHATSAPP||!VERIFY_TWILIO||!DASH_PASS||!sheetClient.configured))throw Error('Group pilot requires signed WhatsApp, existing sheet, dashboard password and a restricted demo phone.');
 if(day3Requested && (!VERIFY_TWILIO || !DASH_PASS)) throw Error('Day 3 requires PUBLIC_URL, TWILIO_AUTH_TOKEN and DASHBOARD_PASSWORD.');
 const bookingAutomation=day3Requested ? createBookingAutomation({
   sheet:sheetClient,wa:waClient,business:process.env.WA_BUSINESS_NAME || config.clinicName,
+  groupWorkflowEnabled,
   demoPhone:process.env.DEMO_CUSTOMER_WHATSAPP,
-  autoRescheduleDemo:Boolean(process.env.DEMO_CUSTOMER_WHATSAPP)&&(process.env.WA_AUTO_RESCHEDULE_DEMO==='1'||(!String(process.env.WA_BUSINESS_PROFILE||'').trim()&&process.env.WA_AUTO_RESCHEDULE_DEMO!=='0')),
+  autoRescheduleDemo:!wakeelRouterPilot&&!groupWorkflowEnabled&&Boolean(process.env.DEMO_CUSTOMER_WHATSAPP)&&(process.env.WA_AUTO_RESCHEDULE_DEMO==='1'||(!String(process.env.WA_BUSINESS_PROFILE||'').trim()&&process.env.WA_AUTO_RESCHEDULE_DEMO!=='0')),
   onRescheduled:(id,date,time)=>pipeline.reflectWhatsAppReschedule(id,date,time),
   templates:{
     confirmation_en:process.env.WA_CONFIRMATION_EN,
@@ -94,7 +99,14 @@ function queueWhatsAppInbound(p){
   const parent=waPeerQueues.get(phone)||Promise.resolve();
   const job=parent.catch(()=>{}).then(async()=>{
     let reply='';
-    try{reply=await bookingAutomation.inbound(p);}
+    try{
+      const normalizedBody=String(p.Body||'').trim().toLowerCase().replace(/[.!؟،!?]+$/g,'').replace(/[\u064b-\u065f]/g,'').trim();
+      const stop=/^(stop|unsubscribe|opt out|stop (?:sending|messaging)(?: me)?|ايقاف|إيقاف|توقف)$/.test(normalizedBody);
+      if(wakeelRouterPilot&&!stop){
+        const result=await sheetClient.routerInbound({phone,raw:String(p.Body||''),sid:p.MessageSid,newId:'W-'+crypto.randomBytes(6).toString('hex').toUpperCase()});
+        reply=result.reply||'';
+      } else reply=await bookingAutomation.inbound(p);
+    }
     catch(err){
       console.warn('[whatsapp-inbound] Processing failed',p.MessageSid,String(err.message||err).slice(0,160));
       reply=/[\u0600-\u06ff]/.test(String(p.Body||''))?'عذراً، لم أتمكن من التحقق من طلبك الآن. حاول مرة أخرى بعد قليل أو تواصل مع فريقنا.':'Sorry, I couldn’t verify your request right now. Please try again shortly or contact our team.';
@@ -721,6 +733,20 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });
     }
 
+    if (route === '/group-review' || route === '/api/group-requests') {
+      const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+      if(!groupWorkflowEnabled||!DASH_PASS)return send(res,404,'Not found','text/plain',headers);
+      if(req.method!=='GET'||req.headers['sec-fetch-site']==='cross-site')return send(res,403,'Forbidden','text/plain',headers);
+      if(route==='/group-review')return send(res,200,fs.readFileSync(path.join(__dirname,'public','group-review.html')),'text/html; charset=utf-8',headers);
+      try{return send(res,200,JSON.stringify(await sheetClient.listGroupRequests()),'application/json',headers);}
+      catch(err){return send(res,502,JSON.stringify({error:'Unable to load request queue.'}),'application/json',headers);}
+    }
+    if (route === '/api/wakeel-review' || route === '/wakeel-review' || route === '/wakeel-preview') {
+      const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+      if(!wakeelRouterPilot||!DASH_PASS||req.method!=='GET'||req.headers['sec-fetch-site']==='cross-site')return send(res,404,'Not found','text/plain',headers);
+      if(route==='/wakeel-review'||route==='/wakeel-preview'){const file=route==='/wakeel-review'?'wakeel-review.html':'wakeel-multi-business-preview.html';return send(res,200,fs.readFileSync(path.join(__dirname,'public',file)),'text/html; charset=utf-8',headers);}
+      try{return send(res,200,JSON.stringify(await sheetClient.routerReview()),'application/json',headers);}catch(err){return send(res,502,'Unable to load requests','text/plain',headers);}
+    }
     if (route.startsWith('/api/whatsapp/')) {
       const response = (status, data) => send(res, status, JSON.stringify(data), 'application/json', { 'Cache-Control': 'no-store' });
       // Do not expose WhatsApp history or sending on an unauthenticated production install.
