@@ -53,6 +53,10 @@ function doPost(e) {
     lock.waitLock(25000);
     locked = true;
     switch (req.action) {
+      case 'wakeelRouterInbound': return json_(wrInbound_(req));
+      case 'wakeelRouterReview': return json_(wrReview_());
+      case 'groupInbound': return json_(groupInbound_(req));
+      case 'groupRequests': return json_(groupRequests_());
       case 'ping':
         sheet_('Appointments');
         sheet_('Calls');
