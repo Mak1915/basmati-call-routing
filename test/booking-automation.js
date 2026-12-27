@@ -1,6 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const path=require('node:path');
+const os=require('node:os');
+if(fs.existsSync(path.join(__dirname,'../.env')))throw Error('Run in a clean checkout without live credentials.');
+process.env.GEMINI_API_KEY='';
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'wakeel-booking-test-'));
+process.env.DATA_DIR=temp;
 const util=require('../lib/util');
 const {createFakeSheets}=require('./fake-sheets');
 const {createBookingAutomation}=require('../lib/booking-automation');
@@ -25,7 +31,8 @@ global.fetch=async (url,opts)=>{
   }
   if(url.includes('/ApprovalRequests'))return {ok:true,json:async()=>({whatsapp:{status:approved?'approved':'received'}})};
   const f=Object.fromEntries(opts.body);
-  assert(!('Body' in f)); assert(!('MediaUrl' in f));
+  if('Body' in f){assert(!('ContentSid' in f));sent.push(f);return {ok:true,json:async()=>({sid:'SM'+'b'.repeat(32)})};}
+  assert(!('MediaUrl' in f));
   assert.equal(Object.keys(JSON.parse(f.ContentVariables)).length,4);
   assert(!f.ContentVariables.includes('private treatment'));
   sent.push(f);
@@ -61,7 +68,8 @@ const inbound=(phone,body,n,to=wa.from)=>({From:'whatsapp:'+phone,To:'whatsapp:'
  assert.equal(await a.inbound(inbound(en,'CONFIRM',1)),'','duplicate webhook');
  assert.match(await a.inbound(inbound(ar,'تعديل',2)),/تغيير الموعد/);
  assert.equal((await get('AR')).reply,'Reschedule requested');
- assert.match(await a.inbound(inbound(en,'hi',3)),/RESCHEDULE/);
+ assert.match(await a.inbound(inbound(en,'hi',3)),/Welcome to Wakeel AI/);
+ assert.equal((await get('EN')).reply,'Approved','a greeting cannot modify an appointment');
  assert.match(await a.inbound(inbound(en,'CANCEL',4)),/cancellation request/);
  assert.equal((await get('EN')).reply,'Cancel requested');
  assert.equal(await a.inbound(inbound(en,'CONFIRM',1)),'','older replay ignored');
@@ -84,8 +92,11 @@ const inbound=(phone,body,n,to=wa.from)=>({From:'whatsapp:'+phone,To:'whatsapp:'
    assert.equal((await originalFetch(target,{method:'POST',body:form})).status,403);
    const r=await originalFetch(target,{method:'POST',body:form,headers:{'X-Twilio-Signature':sign}});
    assert.equal(r.status,200);
-   assert.match(await r.text(),/<Message>.*confirmed/);
+   assert.doesNotMatch(await r.text(),/<Message>/,'webhook acknowledges immediately; reply uses REST');
+   const deadline=Date.now()+3000;while((await get('SIG')).reply!=='Approved'&&Date.now()<deadline)await new Promise(r=>setTimeout(r,20));
    assert.equal((await get('SIG')).reply,'Approved');
+   const replies=sent.filter(x=>x.To==='whatsapp:+12025550108'&&x.Body);
+   assert.equal(replies.length,1);assert.match(replies[0].Body,/confirmed/);
  }finally{await new Promise(resolve=>server.close(resolve));}
  console.log('PASS: pending approval blocked, correct bilingual ContentSid and variables, opt-in, no clinical detail, persistent send claims, reminders, authenticated sender fields, bilingual replies, requests, STOP, replay and demo isolation.');
-})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{global.fetch=originalFetch;});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{global.fetch=originalFetch;fs.rmSync(temp,{recursive:true,force:true});});
