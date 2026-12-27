@@ -6,7 +6,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test-call": "node simulate.js"
+    "test-call": "node simulate.js",
+    "test": "node test/e2e.js && node --test test/booking-automation.js test/voice-*.js test/wakeel-*.test.js",
+    "test:stage3": "node --test test/wakeel-*.test.js"
   },
   "engines": {
     "node": ">=18"

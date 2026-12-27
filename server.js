@@ -64,7 +64,7 @@ const sheetClient = createSheet({ url: process.env.SHEET_WEBHOOK_URL, secret: pr
 const waClient=createWhatsApp({sid:TWILIO_SID,token:TWILIO_TOKEN,from:process.env.TWILIO_WHATSAPP_FROM,base:process.env.TWILIO_API_BASE});
 const day3Requested=process.env.WA_BOOKING_AUTOMATION==='1';
 const wakeelRouterPilot=process.env.WA_ROUTER_PILOT==='1';
-if(wakeelRouterPilot&&(!day3Requested||!VERIFY_TWILIO||!DASH_PASS||!sheetClient.configured||!/^\+966[0-9]{9}$/.test(util.normalizePhone(process.env.DEMO_CUSTOMER_WHATSAPP)||'')||process.env.WA_GROUP_WORKFLOW==='1'))throw Error('Wakeel router pilot requires signed WhatsApp, a restricted Saudi demo phone, Google Sheet and dashboard password; disable old group flag.');
+if(wakeelRouterPilot&&(!day3Requested||!VERIFY_TWILIO||!waClient.configured||!DASH_PASS||!sheetClient.configured||!/^\+966[0-9]{9}$/.test(util.normalizePhone(process.env.DEMO_CUSTOMER_WHATSAPP)||'')||process.env.WA_GROUP_WORKFLOW==='1'||process.env.WA_AUTO_RESCHEDULE_DEMO==='1'))throw Error('Wakeel router pilot requires signed and configured WhatsApp, a restricted Saudi demo phone, Google Sheet and dashboard password; disable old group and automatic-rescheduling flags.');
 const groupWorkflowEnabled=process.env.WA_GROUP_WORKFLOW==='1';
 if(groupWorkflowEnabled&&(!day3Requested||!process.env.DEMO_CUSTOMER_WHATSAPP||!VERIFY_TWILIO||!DASH_PASS||!sheetClient.configured))throw Error('Group pilot requires signed WhatsApp, existing sheet, dashboard password and a restricted demo phone.');
 if(day3Requested && (!VERIFY_TWILIO || !DASH_PASS)) throw Error('Day 3 requires PUBLIC_URL, TWILIO_AUTH_TOKEN and DASHBOARD_PASSWORD.');
