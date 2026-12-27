@@ -19,6 +19,7 @@ const { createFakeSheets } = require('./fake-sheets');
 const util = require('../lib/util');
 
 const root = path.join(__dirname, '..');
+if (fs.existsSync(path.join(root, '.env'))) throw new Error('Use a clean test checkout without .env. The regression suite must not load live credentials.');
 const code = fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8').replace('PASTE_SECRET_HERE', 'test-secret');
 const fake = createFakeSheets(code);
 
@@ -145,7 +146,7 @@ function startServer(port, extra) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'basmati-e2e-'));
   const mockUrl = `http://127.0.0.1:${mock.address().port}`;
   const env = {
-    ...process.env, PORT: String(port), DATA_DIR: dataDir, TEST_CALLS: '1', AI_RETRY_MS: '10', AUTO_RETRY_MS: '300', AUTO_REMINDERS: '0', AUTO_RECOVER: '0',
+    PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), DATA_DIR: dataDir, TEST_CALLS: '1', AI_RETRY_MS: '10', AUTO_RETRY_MS: '300', AUTO_REMINDERS: '0', AUTO_RECOVER: '0',
     TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'tok', TWILIO_API_BASE: mockUrl,
     GEMINI_API_KEY: 'k', GEMINI_API_BASE: mockUrl,
     SHEET_WEBHOOK_URL: mockUrl + '/sheet', SHEET_SECRET: 'test-secret', SHEET_URL: 'https://docs.example/sheet',
@@ -244,7 +245,7 @@ const to = (phone) => sent.filter((m) => m.to === 'whatsapp:' + phone);
     assert.deepStrictEqual([ap[1], ap[2], ap[3], ap[6], ap[7]], [tomorrow, '16:30', 'Omar Al-Harbi', 'Booked', 'English']);
     assert.strictEqual(ap[4], '+966551111111');
     assert.strictEqual(ap[8], 'Patient: sent / Clinic: sent');
-    assert.ok(fake.sheet('Calls').textFormatCalls > 0, 'rows set to plain text');
+    assert.strictEqual(fake.sheet('Calls').textFormatCalls, 0, 'existing typed Google Sheet formatting must be preserved');
   });
 
   console.log('Arabic booking');
@@ -517,8 +518,14 @@ const to = (phone) => sent.filter((m) => m.to === 'whatsapp:' + phone);
     assert.deepStrictEqual(ids, ['CAREC']);
   });
   await check('asking again brings nothing back twice', async () => {
-    const res = await r1.api('/api/recover', 'POST');
-    assert.strictEqual(res.body.recovered, 0, JSON.stringify(res.body));
+    // A request arriving while the startup recovery is still finishing joins that
+    // same promise. Wait for a distinct recovery pass before asserting no new work.
+    const res = await until(async () => {
+      const result = await r1.api('/api/recover', 'POST');
+      return result.status === 200 && result.body.recovered === 0 ? result : null;
+    }, 10000, 'a fresh recovery pass with no new calls');
+    assert.strictEqual(res.body.found, 0);
+    assert.strictEqual(toPatient(), 1, 'recovery must not send a second confirmation');
   });
   await check('the Recordings list shows every recording Twilio holds, old ones too, and plays them', async () => {
     const res = await r1.api('/api/recordings', 'GET');
@@ -561,7 +568,8 @@ const to = (phone) => sent.filter((m) => m.to === 'whatsapp:' + phone);
     assert.strictEqual(r.sent, 7);
     assert.strictEqual(r.failed, 1);
     const texts = sent.slice(before).map((m) => m.body);
-    assert.ok(texts.every((t) => /Reminder from Basmati Dental Clinic/.test(t)), texts.join('\n'));
+    const expectedBrand = JSON.parse(fs.readFileSync(path.join(root, 'config.json'), 'utf8')).clinicName;
+    assert.ok(texts.every((t) => t.includes('Reminder from ' + expectedBrand + ':')), texts.join('\n'));
     assert.ok(!sent.slice(before).some((m) => m.to === 'whatsapp:+966552222222'), 'Arabic booking is for the day after');
     assert.ok(/^Sent /.test(rowOf('Appointments', 'CA_en')[9]));
     assert.ok(/^Failed .*sandbox/.test(rowOf('Appointments', 'CA_nowa')[9]));

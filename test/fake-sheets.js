@@ -20,6 +20,7 @@ function createFakeSheets(code) {
         }
         return out;
       },
+      getDisplayValues() { return rg.getValues().map(row => row.map(v => String(v ?? ""))); },
       getValue() { return rg.getValues()[0][0]; },
       setValues(v) {
         for (let i = 0; i < nr; i++) {
@@ -88,7 +89,7 @@ function createFakeSheets(code) {
   };
 
   const sandbox = {
-    SpreadsheetApp: { getActive: () => ss, newConditionalFormatRule: rule },
+    SpreadsheetApp: { getActive: () => ss, newConditionalFormatRule: rule, flush() {} },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: {
       MimeType: { JSON: 'json' },
