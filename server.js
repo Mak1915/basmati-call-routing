@@ -16,6 +16,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const championship = require('./championship-judge.cjs');
 
 const util = require('./lib/util');
 const fixtures = require('./lib/fixtures');
@@ -698,6 +699,8 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const route = url.pathname;
+
+    if (route === '/championship' || route.startsWith('/championship/')) { await championship.handle(req, res, route); return; }
 
     if (route === '/healthz') return send(res, 200, 'ok', 'text/plain');
 
